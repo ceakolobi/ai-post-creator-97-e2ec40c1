@@ -112,13 +112,27 @@ export function PostCarousel() {
         </div>
       </div>
 
-      <div className="mt-8 flex justify-center gap-2">
-        <Button variant="outline" size="icon" onClick={ant} className="rounded-full">
-          <ChevronLeft className="size-4" />
-        </Button>
-        <Button variant="outline" size="icon" onClick={prox} className="rounded-full">
-          <ChevronRight className="size-4" />
-        </Button>
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <div className="flex justify-center gap-2">
+          <Button variant="outline" size="icon" onClick={ant} className="rounded-full">
+            <ChevronLeft className="size-4" />
+          </Button>
+          <Button variant="outline" size="icon" onClick={prox} className="rounded-full">
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+        <div className="flex justify-center gap-1.5">
+          {posts.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setIndex(i)}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                i === index ? "w-6 bg-accent" : "w-2 bg-muted-foreground/40 hover:bg-muted-foreground/70"
+              }`}
+              aria-label={`Ir para o post ${i + 1}`}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
