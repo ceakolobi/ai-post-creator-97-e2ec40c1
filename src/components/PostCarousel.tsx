@@ -79,33 +79,37 @@ export function PostCarousel() {
         </p>
       </div>
 
-      <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((offset) => {
-          const post = posts[(index + offset) % posts.length]!;
-          return (
+      <div className="mt-10 overflow-hidden">
+        <div
+          className="flex transition-transform duration-700 ease-out"
+          style={{ transform: `translateX(-${index * 100}%)` }}
+        >
+          {posts.map((post, i) => (
             <div
-              key={`${post.nicho}-${(index + offset) % posts.length}`}
-              className="group overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:shadow-xl"
+              key={`${post.nicho}-${i}`}
+              className="w-full shrink-0 px-2"
             >
-              <div className="relative aspect-square overflow-hidden">
-                <img
-                  src={post.imagem}
-                  alt={post.nicho}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-                <span className="absolute top-3 left-3 rounded-full bg-background/80 px-3 py-1 text-[10px] font-bold tracking-wider backdrop-blur-sm">
-                  {post.nicho.toUpperCase()}
-                </span>
-              </div>
-              <div className="p-4">
-                <p className="line-clamp-3 text-sm italic text-muted-foreground">
-                  "{post.legenda}"
-                </p>
+              <div className="group mx-auto max-w-sm overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:shadow-xl">
+                <div className="relative aspect-square overflow-hidden">
+                  <img
+                    src={post.imagem}
+                    alt={post.nicho}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+                  <span className="absolute top-3 left-3 rounded-full bg-background/80 px-3 py-1 text-[10px] font-bold tracking-wider backdrop-blur-sm">
+                    {post.nicho.toUpperCase()}
+                  </span>
+                </div>
+                <div className="p-4">
+                  <p className="line-clamp-3 text-sm italic text-muted-foreground">
+                    "{post.legenda}"
+                  </p>
+                </div>
               </div>
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       <div className="mt-8 flex justify-center gap-2">
