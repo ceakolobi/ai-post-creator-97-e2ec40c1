@@ -39,7 +39,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
           <Logo />
-          <p>Posts profissionais para Instagram, criados por IA.</p>
+          <p>Posts profissionais para Instagram, criados por IA. Desenvolvido por Eduardo Amaral.</p>
         </div>
         <nav className="flex flex-wrap gap-4">
           <Link to="/termos" className="hover:text-foreground">
