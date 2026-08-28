@@ -44,7 +44,7 @@ export function PostCarousel() {
 
   useEffect(() => {
     supabase
-      .from("posts")
+      .from("posts_gerados")
       .select("nicho, legenda, imagem_url")
       .not("imagem_url", "is", null)
       .order("created_at", { ascending: false })
