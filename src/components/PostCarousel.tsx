@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 
-const postsExemplos = [
+type PostItem = { nicho: string; imagem: string; legenda: string };
+
+const postsExemplos: PostItem[] = [
   {
     nicho: "Salão de Beleza",
     imagem: "https://images.unsplash.com/photo-1560066984-138dadb4c035?q=80&w=1000&auto=format&fit=crop",
@@ -36,15 +39,36 @@ const postsExemplos = [
 ];
 
 export function PostCarousel() {
+  const [posts, setPosts] = useState<PostItem[]>(postsExemplos);
   const [index, setIndex] = useState(0);
 
-  const prox = () => setIndex((i) => (i + 1) % postsExemplos.length);
-  const ant = () => setIndex((i) => (i - 1 + postsExemplos.length) % postsExemplos.length);
+  useEffect(() => {
+    supabase
+      .from("posts")
+      .select("nicho, legenda, imagem_url")
+      .not("imagem_url", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(12)
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          setPosts(
+            data.map((p) => ({
+              nicho: p.nicho ?? "Hagoth",
+              imagem: p.imagem_url as string,
+              legenda: p.legenda,
+            }))
+          );
+        }
+      });
+  }, []);
+
+  const prox = () => setIndex((i) => (i + 1) % posts.length);
+  const ant = () => setIndex((i) => (i - 1 + posts.length) % posts.length);
 
   useEffect(() => {
     const timer = setInterval(prox, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [posts.length]);
 
   return (
     <div className="relative mx-auto max-w-6xl px-4 py-16">
@@ -57,10 +81,10 @@ export function PostCarousel() {
 
       <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((offset) => {
-          const post = postsExemplos[(index + offset) % postsExemplos.length]!;
+          const post = posts[(index + offset) % posts.length]!;
           return (
             <div
-              key={post.nicho}
+              key={`${post.nicho}-${(index + offset) % posts.length}`}
               className="group overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:shadow-xl"
             >
               <div className="relative aspect-square overflow-hidden">
