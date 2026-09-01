@@ -1,6 +1,6 @@
-function anthropicKey() {
-  const key = process.env["ANTHROPIC_API_KEY"];
-  if (!key) throw new Error("ANTHROPIC_API_KEY ausente no servidor.");
+function geminiKey() {
+  const key = process.env["GEMINI_API_KEY"];
+  if (!key) throw new Error("GEMINI_API_KEY ausente no servidor.");
   return key;
 }
 
@@ -11,30 +11,32 @@ function openaiKey() {
 }
 
 export async function gerarTextoIA(systemPrompt: string): Promise<string> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": anthropicKey(),
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 2000,
-      messages: [{ role: "user", content: systemPrompt }],
-    }),
-  });
+  const key = geminiKey();
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: systemPrompt }] }],
+      }),
+    }
+  );
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Anthropic texto ${res.status}: ${body.slice(0, 500)}`);
+    throw new Error(`Gemini texto ${res.status}: ${body.slice(0, 500)}`);
   }
 
   const json = (await res.json()) as {
-    content?: Array<{ type?: string; text?: string }>;
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
   };
-  const textBlock = json.content?.find((b) => b.type === "text");
-  return textBlock?.text ?? "{}";
+  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+  return text ?? "{}";
 }
 
 /** Retorna a imagem em base64 (sem prefixo data:). */
