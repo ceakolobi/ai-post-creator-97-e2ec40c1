@@ -499,6 +499,8 @@ function CriarPost() {
           <PostPreview post={resultado} marca={marca} onFavoritar={favoritar} onGerarOutra={() => enviar()} />
         </div>
       )}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={bloqueioAberto} onOpenChange={setBloqueioAberto}>
         <DialogContent>
