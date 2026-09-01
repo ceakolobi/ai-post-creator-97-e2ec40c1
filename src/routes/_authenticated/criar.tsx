@@ -25,6 +25,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PostEditor } from "@/components/editor/PostEditor";
 import { PostPreview } from "@/components/PostPreview";
 import { LogoMarca } from "@/components/LogoMarca";
 import { PlanosUpgrade } from "@/components/PlanosUpgrade";
@@ -225,6 +227,17 @@ function CriarPost() {
         </p>
       </div>
 
+      <Tabs defaultValue="ia">
+        <TabsList>
+          <TabsTrigger value="ia">Gerar com IA</TabsTrigger>
+          <TabsTrigger value="editor">Editor de arte</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="editor" className="mt-6">
+          <PostEditor />
+        </TabsContent>
+
+        <TabsContent value="ia" className="mt-6 space-y-8">
       <LogoMarca />
 
       {uso.bloqueado && (
@@ -486,6 +499,8 @@ function CriarPost() {
           <PostPreview post={resultado} marca={marca} onFavoritar={favoritar} onGerarOutra={() => enviar()} />
         </div>
       )}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={bloqueioAberto} onOpenChange={setBloqueioAberto}>
         <DialogContent>
