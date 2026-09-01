@@ -4,12 +4,6 @@ function geminiKey() {
   return key;
 }
 
-function openaiKey() {
-  const key = process.env["OPENAI_API_KEY"];
-  if (!key) throw new Error("OPENAI_API_KEY ausente no servidor.");
-  return key;
-}
-
 export async function gerarTextoIA(systemPrompt: string): Promise<string> {
   const key = geminiKey();
   const res = await fetch(
@@ -39,31 +33,17 @@ export async function gerarTextoIA(systemPrompt: string): Promise<string> {
   return text ?? "{}";
 }
 
-/** Retorna a imagem em base64 (sem prefixo data:). */
+/** Retorna a imagem em base64 via Pollinations.ai (gratis, sem chave). */
 export async function gerarImagemIA(prompt: string): Promise<string | null> {
-  const res = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${openaiKey()}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "dall-e-3",
-      prompt,
-      quality: "standard",
-      size: "1024x1024",
-      response_format: "b64_json",
-      n: 1,
-    }),
-  });
+  const encoded = encodeURIComponent(prompt);
+  const url = `https://image.pollinations.ai/prompt/${encoded}?width=1024&height=1024&nologo=true&model=flux`;
+
+  const res = await fetch(url, { method: "GET" });
 
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`OpenAI imagem ${res.status}: ${body.slice(0, 500)}`);
+    throw new Error(`Pollinations imagem ${res.status}`);
   }
 
-  const json = (await res.json()) as {
-    data?: Array<{ b64_json?: string }>;
-  };
-  return json.data?.[0]?.b64_json ?? null;
+  const buffer = await res.arrayBuffer();
+  return Buffer.from(buffer).toString("base64");
 }
