@@ -17,6 +17,7 @@ import {
   Download,
   Users,
 } from "lucide-react";
+import { TestarSemCadastro } from "@/components/TestarSemCadastro";
 import { Button } from "@/components/ui/button";
 import { SiteHeader, SiteFooter } from "@/components/SiteHeader";
 import { Planos } from "@/components/Planos";
@@ -191,10 +192,14 @@ function Landing() {
                     Começar grátis <ArrowRight />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="xl">
-                  <Link to="/login">Já tenho conta</Link>
-                </Button>
+                <TestarSemCadastro size="xl" />
               </div>
+              <p className="mt-4 text-sm text-muted-foreground">
+                Já tem conta?{" "}
+                <Link to="/login" className="font-semibold text-foreground underline-offset-4 hover:underline">
+                  Entrar
+                </Link>
+              </p>
             </div>
             <div className="animate-floaty grid grid-cols-2 gap-4">
               {[

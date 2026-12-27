@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useIsAdmin, useProfile, useSubscription, diasRestantesTrial } from "@/lib/data";
+import { VISITANTE } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -27,6 +28,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: perfil } = useProfile();
   const { data: sub } = useSubscription();
   const dias = diasRestantesTrial(sub);
+  const visitante = sub?.plano_ativo === VISITANTE;
+  const menu = links.filter((l) => !visitante || (l.to !== "/videos" && l.to !== "/minha-conta"));
 
   async function sair() {
     await queryClient.cancelQueries();
@@ -37,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const nav = (
     <nav className="space-y-1">
-      {links.map((l) => (
+      {menu.map((l) => (
         <Link
           key={l.to}
           to={l.to}
@@ -93,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {nav}
           </div>
           <div className="space-y-3">
-            {sub?.status === "trial" && !isAdmin && (
+            {sub?.status === "trial" && !isAdmin && !visitante && (
               <div className="rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
                 Teste grátis: <strong className="text-gradient">{dias} dia(s)</strong> restantes
               </div>
@@ -101,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{perfil?.nome || "Minha conta"}</p>
-                <p className="truncate text-xs text-muted-foreground">{perfil?.email}</p>
+                <p className="truncate text-xs text-muted-foreground">{visitante ? "Teste sem cadastro" : perfil?.email}</p>
               </div>
               <ThemeToggle />
             </div>
@@ -111,7 +114,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:py-10">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:py-10">
+          {visitante && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+              <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
+                Você está testando sem cadastro: 2 posts, por 1 dia. Baixe os que gostar, porque eles não passam para a
+                conta nova.
+              </p>
+              <Button asChild variant="hero" size="sm">
+                <Link to="/criar-conta">Criar conta grátis</Link>
+              </Button>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

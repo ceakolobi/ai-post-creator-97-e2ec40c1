@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthLayout } from "@/components/AuthLayout";
+import { TestarSemCadastro } from "@/components/TestarSemCadastro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +30,7 @@ function LoginPage() {
   const [carregando, setCarregando] = useState(false);
 
   useEffect(() => {
-    if (user) navigate({ to: "/dashboard", replace: true });
+    if (user && !user.is_anonymous) navigate({ to: "/dashboard", replace: true });
   }, [user, navigate]);
 
   async function entrar(e: React.FormEvent) {
@@ -88,6 +89,8 @@ function LoginPage() {
             Entrar
           </Button>
         </form>
+        <TestarSemCadastro className="mt-3 w-full" />
+        <p className="mt-2 text-center text-xs text-muted-foreground">2 posts para experimentar, sem e-mail nem senha.</p>
         <div className="mt-4 flex flex-col gap-2 text-sm text-muted-foreground">
           <Link to="/recuperar-senha" className="hover:text-foreground">
             Esqueci minha senha

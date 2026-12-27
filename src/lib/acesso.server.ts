@@ -1,9 +1,10 @@
+import { VISITANTE } from "@/lib/plans";
 import { calcularUso, inicioDoMes, type Post, type Subscription } from "@/lib/data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Confere plano e prazo no servidor. A checagem da tela sozinha pode ser burlada. */
-export async function exigirAcesso(supabase: any, userId: string, recurso: "posts" | "conta") {
+export async function exigirAcesso(supabase: any, userId: string, recurso: "posts" | "conta" | "cadastro") {
   const [papel, assinatura, posts] = await Promise.all([
     supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle(),
     supabase.from("subscriptions").select("*").eq("user_id", userId).maybeSingle(),
@@ -18,7 +19,12 @@ export async function exigirAcesso(supabase: any, userId: string, recurso: "post
   if (["cancelado", "inativo", "expirado", "reembolsado"].includes(assinatura.data?.status ?? "")) {
     throw new Error("Sua assinatura está inativa. Escolha um plano para continuar.");
   }
+  const visitante = assinatura.data?.plano_ativo === VISITANTE;
+  if (visitante && recurso === "cadastro") throw new Error("Crie sua conta grátis para usar esta função.");
   const uso = calcularUso(posts.data as Post[], assinatura.data as Subscription | null, false);
+  if (visitante && (uso.trialExpirado || (recurso === "posts" && uso.bloqueado))) {
+    throw new Error("Seu teste acabou. Crie sua conta grátis para continuar.");
+  }
   if (uso.trialExpirado) throw new Error("Seu teste grátis terminou. Escolha um plano para continuar.");
   if (uso.limite === 0) throw new Error("Sua conta está sem plano ativo. Escolha um plano para continuar.");
   if (recurso === "posts" && uso.bloqueado) throw new Error("Você atingiu o limite de posts deste mês.");
@@ -26,7 +32,8 @@ export async function exigirAcesso(supabase: any, userId: string, recurso: "post
 
 const AVISOS: Record<string, string> = {
   COTA_POSTS: "Você atingiu o limite de criações deste mês.",
-  COTA_EDICOES: "Este post já chegou a 10 mudanças. Crie um novo para continuar.",
+  COTA_EDICOES: "Este post chegou ao limite de mudanças. Crie um novo para continuar.",
+  TESTE_CHEIO: "Os testes de hoje acabaram. Crie sua conta grátis ou volte amanhã.",
   SEM_PLANO: "Sua conta está sem plano ativo. Escolha um plano para continuar.",
   POST_INVALIDO: "Não encontramos este post.",
 };

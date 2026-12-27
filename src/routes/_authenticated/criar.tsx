@@ -36,6 +36,7 @@ import { useMarca } from "@/lib/logo";
 import { useAuth } from "@/hooks/useAuth";
 import { calcularUso, usePosts, useIsAdmin, useProfile, useSubscription, type Post } from "@/lib/data";
 import type { Json } from "@/integrations/supabase/types";
+import { VISITANTE } from "@/lib/plans";
 import { normalizarHashtags } from "@/lib/n8n";
 import { gerarPostComIA } from "@/lib/ai-generator.functions.ts";
 
@@ -72,6 +73,14 @@ const TIPOS_EVENTO = [
   "Inauguração",
 ];
 
+function CriarContaGratis() {
+  return (
+    <Button asChild variant="hero">
+      <Link to="/criar-conta">Criar conta grátis</Link>
+    </Button>
+  );
+}
+
 function CriarPost() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -80,6 +89,7 @@ function CriarPost() {
   const { data: isAdmin } = useIsAdmin();
   const usageGerarPost = useServerFn(gerarPostComIA);
   const uso = calcularUso(posts, sub, !!isAdmin);
+  const visitante = sub?.plano_ativo === VISITANTE;
   const marca = useMarca();
   const { data: perfil } = useProfile();
 
@@ -261,11 +271,13 @@ function CriarPost() {
       {uso.bloqueado && (
         <div className="space-y-4 rounded-2xl border border-destructive/40 bg-card p-4 text-sm">
           <p>
-            {uso.motivo === "trial_expirado"
+            {visitante
+              ? "Seu teste sem cadastro acabou. Crie sua conta grátis e ganhe 10 posts em 7 dias."
+              : uso.motivo === "trial_expirado"
               ? "Seu teste grátis terminou. Assine um plano para continuar gerando posts — seu histórico continua disponível."
               : `Você atingiu o limite de ${uso.limite} posts deste mês. O limite renova no início do próximo mês.`}
           </p>
-          <PlanosUpgrade />
+          {visitante ? <CriarContaGratis /> : <PlanosUpgrade />}
         </div>
       )}
 
@@ -534,20 +546,26 @@ function CriarPost() {
               <Lock className="size-4" /> Geração bloqueada
             </DialogTitle>
             <DialogDescription>
-              {uso.motivo === "trial_expirado"
+              {visitante
+                ? "Seu teste sem cadastro acabou. Crie sua conta grátis e ganhe 10 posts em 7 dias."
+                : uso.motivo === "trial_expirado"
                 ? "Seu teste grátis de 7 dias terminou. Assine um plano para continuar criando posts — seu histórico continua acessível."
                 : `Você já usou os ${uso.limite} posts do seu plano neste mês. Faça upgrade ou aguarde a renovação.`}
             </DialogDescription>
           </DialogHeader>
-          <PlanosUpgrade />
+          {!visitante && <PlanosUpgrade />}
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setBloqueioAberto(false)}>
               Fechar
             </Button>
-            <Button asChild variant="hero">
-              <Link to="/minha-conta">Ver planos</Link>
-            </Button>
+            {visitante ? (
+              <CriarContaGratis />
+            ) : (
+              <Button asChild variant="hero">
+                <Link to="/minha-conta">Ver planos</Link>
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

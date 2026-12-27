@@ -137,7 +137,7 @@ export function MudarPost({ post, marca, onMudar }: { post: Post; marca: MarcaCo
         )}
       </div>
       <p className="min-h-5 text-sm text-muted-foreground" aria-live="polite">
-        {resposta || "Até 10 mudanças com IA por post. Trocar o modelo não conta."}
+        {resposta || "As mudanças com IA têm limite por post. Trocar o modelo não conta."}
       </p>
     </section>
   );

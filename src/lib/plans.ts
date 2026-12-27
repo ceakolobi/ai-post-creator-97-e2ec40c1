@@ -44,7 +44,11 @@ export const PLANOS: Plano[] = [
   },
 ];
 
+/** Quem usa "Testar sem cadastro". Os mesmos números estão no banco. */
+export const VISITANTE = "visitante";
+
 export function limiteDoPlano(planoAtivo: string | null | undefined, status: string) {
+  if (planoAtivo === VISITANTE) return 2;
   if (planoAtivo) {
     const p = PLANOS.find((x) => x.id === planoAtivo);
     if (p) return p.limite;
@@ -54,6 +58,7 @@ export function limiteDoPlano(planoAtivo: string | null | undefined, status: str
 }
 
 export function nomeDoPlano(planoAtivo: string | null | undefined, status: string) {
+  if (planoAtivo === VISITANTE) return "Visitante";
   if (planoAtivo) return PLANOS.find((x) => x.id === planoAtivo)?.nome ?? planoAtivo;
   if (status === "trial") return "Teste grátis";
   return "Sem plano ativo";
