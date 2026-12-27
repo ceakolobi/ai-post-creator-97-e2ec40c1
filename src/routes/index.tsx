@@ -7,7 +7,6 @@ import {
   PencilLine,
   Copy,
   ArrowRight,
-  Quote,
   Check,
   X,
   CalendarClock,
@@ -22,10 +21,10 @@ import { Button } from "@/components/ui/button";
 import { SiteHeader, SiteFooter } from "@/components/SiteHeader";
 import { Planos } from "@/components/Planos";
 import { PostCarousel } from "@/components/PostCarousel";
-import postEx1 from "@/assets/post-exemplo-1.jpg";
-import postEx2 from "@/assets/post-exemplo-2.jpg";
-import postEx3 from "@/assets/post-exemplo-3.jpg";
-import postEx4 from "@/assets/post-exemplo-4.jpg";
+import postEx1 from "@/assets/hagoth-post-instagram-barbearia-antum-automacao.jpg";
+import postEx2 from "@/assets/hagoth-post-instagram-pizzaria-antum-automacao.jpg";
+import postEx3 from "@/assets/hagoth-post-instagram-dentista-antum-automacao.jpg";
+import postEx4 from "@/assets/hagoth-post-instagram-pet-shop-antum-automacao.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -203,17 +202,17 @@ function Landing() {
             </div>
             <div className="animate-floaty grid grid-cols-2 gap-4">
               {[
-                { src: postEx1, alt: "Post de promoção criado com o Hagoth" },
-                { src: postEx2, alt: "Post de lançamento criado com o Hagoth" },
-                { src: postEx3, alt: "Post de agendamento criado com o Hagoth" },
-                { src: postEx4, alt: "Post de aula ao vivo criado com o Hagoth" },
+                { src: postEx1, alt: "Post de barbearia criado com o Hagoth" },
+                { src: postEx2, alt: "Post de pizzaria criado com o Hagoth" },
+                { src: postEx3, alt: "Post de clínica odontológica com três dicas criado com o Hagoth" },
+                { src: postEx4, alt: "Post de pet shop criado com o Hagoth" },
               ].map((p, i) => (
                 <img
                   key={p.src}
                   src={p.src}
                   alt={p.alt}
-                  width={1024}
-                  height={1024}
+                  width={640}
+                  height={800}
                   className={`w-full rounded-2xl border border-border shadow-lg ${
                     i % 2 === 1 ? "translate-y-6" : ""
                   }`}
@@ -265,24 +264,6 @@ function Landing() {
                 </Link>
               </Button>
             </div>
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-4 py-16">
-          <h2 className="text-3xl">Quem já usa</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Estamos coletando os primeiros depoimentos — o seu pode ser o próximo.
-          </p>
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="rounded-2xl border border-dashed border-border bg-card/50 p-6">
-                <Quote className="size-5 text-accent" />
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Espaço reservado para o depoimento de um cliente Hagoth.
-                </p>
-                <p className="mt-4 text-xs text-muted-foreground">Em breve</p>
-              </div>
-            ))}
           </div>
         </section>
 

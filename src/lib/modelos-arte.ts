@@ -60,6 +60,8 @@ function misturar(a: string, b: string, t: number) {
     .join("")}`;
 }
 const sobre = (fundo: string) => (contraste(ESCURO, fundo) >= contraste("#FFFFFF", fundo) ? ESCURO : "#FFFFFF");
+/** Letra de botão é grande e grossa: branco vale a partir de 3:1. */
+const sobreBotao = (fundo: string) => (contraste("#FFFFFF", fundo) >= 3 ? "#FFFFFF" : ESCURO);
 /** Clareia ou escurece a cor da marca até ela ser legível sobre o fundo. */
 function legivel(cor: string, fundo: string) {
   const alvo = luz(fundo) > 0.3 ? "#000000" : "#FFFFFF";
@@ -195,7 +197,7 @@ function conteudo(d: DadosArte, e: Estilo, c: { titulo: string; texto: string; d
   if (d.subtitulo) b.push(t(d.subtitulo, 36, 400, c.texto, 28));
   d.destaques.slice(0, 3).forEach((x, i, l) => b.push(t(`✓  ${x}`, 34, 500, c.titulo, i === l.length - 1 ? 28 : 8)));
   d.evento.slice(0, 3).forEach((x, i, l) => b.push(t(x, 36, 600, c.titulo, i === l.length - 1 ? 28 : 4)));
-  if (d.cta) b.push({ tipo: "botao", texto: d.cta, cor: c.botao, corTexto: sobre(c.botao), depois: 0 });
+  if (d.cta) b.push({ tipo: "botao", texto: d.cta, cor: c.botao, corTexto: sobreBotao(c.botao), depois: 0 });
   return b;
 }
 
@@ -302,10 +304,10 @@ export const MODELOS: ModeloArte[] = [
         const y = base + i * passo;
         layers.push(bloco("Item", M, y, L - M * 2, 134, "#FFFFFF", 24));
         layers.push(formaPadrao({ nome: "Número", x: M + 26, y: y + 26, w: 82, h: 82, forma: "circulo", fill: d.cor }));
-        layers.push(textoPadrao({ nome: `${i + 1}`, texto: `${i + 1}`, x: M + 26, y: y + 50, w: 82, h: 50, tamanho: 42, peso: 700, fonte: POPPINS, cor: sobre(d.cor), sombra: false }));
+        layers.push(textoPadrao({ nome: `${i + 1}`, texto: `${i + 1}`, x: M + 26, y: y + 50, w: 82, h: 50, tamanho: 42, peso: 700, fonte: POPPINS, cor: sobreBotao(d.cor), sombra: false }));
         layers.push(...pilha([{ tipo: "texto", texto: t, max: 38, peso: 600, fonte: POPPINS, cor: ESCURO, linha: 1.2, depois: 0 }], { x: M + 140, y: y + 12, w: L - M * 2 - 176, h: 110 }, { vertical: "meio" }).layers);
       });
-      if (d.cta) layers.push(...pilha([{ tipo: "botao", texto: d.cta, cor: d.cor, corTexto: sobre(d.cor), depois: 0 }], { x: M, y: A - 70 - 88, w: L - M * 2, h: 88 }, { alinhar: "center" }).layers);
+      if (d.cta) layers.push(...pilha([{ tipo: "botao", texto: d.cta, cor: d.cor, corTexto: sobreBotao(d.cor), depois: 0 }], { x: M, y: A - 70 - 88, w: L - M * 2, h: 88 }, { alinhar: "center" }).layers);
       return doc(f, layers);
     },
   },
