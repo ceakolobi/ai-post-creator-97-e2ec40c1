@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, Sparkles, Images, CalendarClock, User, Shield, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, Sparkles, Images, CalendarClock, Clapperboard, User, Shield, LogOut, Menu, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 const links = [
   { to: "/dashboard", label: "Painel", icon: LayoutDashboard },
   { to: "/criar", label: "Criar post", icon: Sparkles },
+  { to: "/videos", label: "Vídeos", icon: Clapperboard },
   { to: "/meus-posts", label: "Meus posts", icon: Images },
   { to: "/agenda", label: "Agenda", icon: CalendarClock },
   { to: "/minha-conta", label: "Minha conta", icon: User },
@@ -92,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {nav}
           </div>
           <div className="space-y-3">
-            {sub?.status === "trial" && (
+            {sub?.status === "trial" && !isAdmin && (
               <div className="rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
                 Teste grátis: <strong className="text-gradient">{dias} dia(s)</strong> restantes
               </div>

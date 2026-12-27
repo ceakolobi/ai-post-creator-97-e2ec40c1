@@ -16,7 +16,7 @@ import { Sparkles, Images, CalendarDays, Timer, ImageOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
-import { usePosts, useSubscription, calcularUso, type Post } from "@/lib/data";
+import { usePosts, useIsAdmin, useSubscription, calcularUso, type Post } from "@/lib/data";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -82,7 +82,8 @@ function Metrica({
 function Dashboard() {
   const { data: posts, isLoading } = usePosts();
   const { data: sub } = useSubscription();
-  const uso = calcularUso(posts, sub);
+  const { data: isAdmin } = useIsAdmin();
+  const uso = calcularUso(posts, sub, !!isAdmin);
 
   if (isLoading) {
     return (
@@ -104,7 +105,7 @@ function Dashboard() {
 
   return (
     <div className="space-y-8">
-      {sub?.status === "trial" && (
+      {sub?.status === "trial" && !isAdmin && (
         <div className="rounded-2xl border border-border bg-card p-4 text-sm glow">
           {uso.trialDias > 0 ? (
             <>
@@ -146,9 +147,9 @@ function Dashboard() {
         />
         <Metrica
           titulo="Teste grátis"
-          valor={sub?.status === "trial" ? `${uso.trialDias} dia(s)` : "—"}
+          valor={sub?.status === "trial" && !isAdmin ? `${uso.trialDias} dia(s)` : "—"}
           icone={Timer}
-          detalhe={sub?.status === "trial" ? "restantes" : "Você não está em teste"}
+          detalhe={sub?.status === "trial" && !isAdmin ? "restantes" : "Você não está em teste"}
         />
       </div>
 

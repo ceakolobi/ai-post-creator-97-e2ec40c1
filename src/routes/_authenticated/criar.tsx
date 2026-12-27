@@ -1,3 +1,4 @@
+import { montarArtePost } from "@/lib/arte-post";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -33,7 +34,7 @@ import { PlanosUpgrade } from "@/components/PlanosUpgrade";
 
 import { useMarca } from "@/lib/logo";
 import { useAuth } from "@/hooks/useAuth";
-import { calcularUso, usePosts, useSubscription, type Post } from "@/lib/data";
+import { calcularUso, usePosts, useIsAdmin, useSubscription, type Post } from "@/lib/data";
 import { normalizarHashtags } from "@/lib/n8n";
 import { gerarPostComIA } from "@/lib/ai-generator.functions.ts";
 
@@ -75,8 +76,9 @@ function CriarPost() {
   const queryClient = useQueryClient();
   const { data: posts } = usePosts();
   const { data: sub } = useSubscription();
+  const { data: isAdmin } = useIsAdmin();
   const usageGerarPost = useServerFn(gerarPostComIA);
-  const uso = calcularUso(posts, sub);
+  const uso = calcularUso(posts, sub, !!isAdmin);
   const marca = useMarca();
 
   const [nicho, setNicho] = useState("");
@@ -162,6 +164,28 @@ function CriarPost() {
 
       });
 
+      // A foto vem sem texto: o título é escrito aqui, para sair sem erro de português.
+      let imagemFinal = resposta.imagem_url;
+      if (imagemFinal) {
+        setMensagem("Montando a arte final...");
+        imagemFinal = await montarArtePost(user.id, {
+          foto: resposta.imagem_url,
+          titulo: resposta.titulo_curto,
+          ...resposta.arte,
+          ...(usarCores ? { cor: cor1 } : {}),
+          destaques: usarDestaques ? destaques.map((d) => d.trim()).filter(Boolean) : [],
+          evento: usarEvento
+            ? [eventoNome, [eventoData.split("-").reverse().join("/"), eventoHora].filter(Boolean).join(" às "), eventoLocal]
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : [],
+          cta: usarCta ? cta.trim() : "",
+        }).catch((e) => {
+          console.error("Arte final:", e);
+          return resposta.imagem_url;
+        });
+      }
+
       const hashtags = normalizarHashtags(resposta.hashtags);
       const desde = new Date(Date.now() - 3 * 60 * 1000).toISOString();
       const { data: jaExiste } = await supabase
@@ -183,7 +207,7 @@ function CriarPost() {
             titulo_curto: (resposta as any).titulo_curto ?? null,
             legenda: (resposta as any).legenda!,
             hashtags,
-            imagem_url: (resposta as any).imagem_url ?? null,
+            imagem_url: imagemFinal || null,
             formato,
             tom_de_voz: tom || null,
           })

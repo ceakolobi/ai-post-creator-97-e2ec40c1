@@ -2,12 +2,34 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+const FORMATO_POST = {
+  type: "object",
+  additionalProperties: false,
+  required: ["titulo_curto", "legenda", "hashtags", "prompt_imagem", "arte"],
+  properties: {
+    titulo_curto: { type: "string" },
+    legenda: { type: "string" },
+    hashtags: { type: "array", items: { type: "string" } },
+    prompt_imagem: { type: "string" },
+    arte: {
+      type: "object",
+      additionalProperties: false,
+      required: ["subtitulo", "posicao_texto", "cor_destaque"],
+      properties: {
+        subtitulo: { type: "string" },
+        posicao_texto: { type: "string", enum: ["topo", "base"] },
+        cor_destaque: { type: "string" },
+      },
+    },
+  },
+};
+
 const gerarPostInputSchema = z.object({
-  nicho: z.string(),
-  palavras_chave: z.string(),
-  tom_de_voz: z.string(),
+  nicho: z.string().max(120),
+  palavras_chave: z.string().max(300),
+  tom_de_voz: z.string().max(60),
   cores_marca: z.string().optional(),
-  formato: z.string(),
+  formato: z.string().max(40),
   user_id: z.string().optional(),
   titulo_personalizado: z.string().max(60).optional(),
   destaques: z.array(z.string().max(40)).max(3).optional(),
@@ -27,6 +49,9 @@ export const gerarPostComIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => gerarPostInputSchema.parse(data))
   .handler(async ({ data, context }) => {
+    const { exigirAcesso } = await import("@/lib/acesso.server");
+    await exigirAcesso(context.supabase, context.userId, "posts");
+
     const {
       nicho,
       palavras_chave,
@@ -59,31 +84,27 @@ O tom de voz deve ser "${tom_de_voz}" e o formato é "${formato}".${
       cores_marca ? `\nCores da marca: ${cores_marca}.` : ""
     }${
       titulo_personalizado
-        ? `\nTÍTULO OBRIGATÓRIO NA IMAGEM (use exatamente este texto): "${titulo_personalizado}"`
+        ? `\nTÍTULO OBRIGATÓRIO (use exatamente este texto em "titulo_curto"): "${titulo_personalizado}"`
         : ""
     }${
       listaDestaques.length
-        ? `\nDESTAQUES (marcadores curtos que devem aparecer na imagem, no máximo ${listaDestaques.length} linhas, texto exato):\n- ${listaDestaques.join("\n- ")}`
+        ? `\nDESTAQUES que vão aparecer na arte:\n- ${listaDestaques.join("\n- ")}`
         : ""
-    }${cta ? `\nCHAMADA PARA AÇÃO (rodapé discreto da imagem, texto exato): "${cta}"` : ""}${
+    }${cta ? `\nCHAMADA PARA AÇÃO: "${cta}"` : ""}${
       linhaEvento
-        ? `\nEVENTO — estes dados DEVEM aparecer na imagem de forma legível e organizada (bloco de data/hora destacado): ${linhaEvento}`
+        ? `\nEVENTO: ${linhaEvento}`
         : ""
     }
 
-REGRAS DE CONTEÚDO:
-1. TÍTULO NA IMAGEM: curto e impactante (HEADLINE).
-2. TEXTO CURTO: nada de poluição visual. No máximo título + ${listaDestaques.length || 0} marcadores${temEvento ? " + bloco de data/hora/local" : ""}${cta ? " + 1 linha de CTA" : ""}.
-3. ESTÉTICA: imagem linda, hierarquia clara, muito espaço em branco, tipografia elegante e coerente com o nicho.
-4. Todo texto na imagem em português do Brasil, sem erros de ortografia.
-
-Responda APENAS em JSON válido no seguinte formato:
-{
-  "titulo_curto": "Título chamativo (Headline)",
-  "legenda": "Legenda engajadora em português${temEvento ? ", citando data, horário e local do evento" : ""}",
-  "hashtags": ["#tag1", "#tag2"],
-  "prompt_imagem": "Prompt detalhado em inglês para gerar uma imagem profissional. IMPORTANTE: o prompt deve listar exatamente os textos que precisam aparecer na imagem (título${listaDestaques.length ? ", marcadores" : ""}${temEvento ? ", data/hora/local" : ""}${cta ? ", CTA" : ""}) e pedir tipografia legível, elegante e sem poluição visual, harmonizada com o nicho ${nicho}."
-}`;
+REGRAS:
+1. "titulo_curto": gancho forte, no máximo 45 caracteres. Fale com o cliente final, em linguagem simples.
+2. "legenda": engajadora, termina com uma chamada para ação${temEvento ? " e cita data, horário e local do evento" : ""}. Não inclua as hashtags nela.
+3. Não invente preços, prazos, números, prêmios, depoimentos nem promessas de resultado.
+4. Se o assunto for proteção veicular, nunca use "seguro", "seguradora" ou "apólice".
+5. "hashtags": de 5 a 8, cada uma começando com #.
+6. "prompt_imagem": em inglês, descreve UMA fotografia realista que combine com o nicho, com espaço livre e calmo na área do texto. A foto NÃO pode ter textos, letras, números, logotipos nem marcas: o texto entra depois, por cima.
+7. "arte": "subtitulo" com até 70 caracteres que completa o título; "posicao_texto" diz onde fica o espaço livre da foto; "cor_destaque" em hexadecimal (#RRGGBB)${cores_marca ? ", use a primeira cor da marca" : ", combinando com a foto"}.
+8. Tudo em português do Brasil, com acentos corretos, menos "prompt_imagem".`;
 
 
     const { gerarTextoIA, gerarImagemIA } = await import("@/lib/ai-gateway.server");
@@ -93,17 +114,16 @@ Responda APENAS em JSON válido no seguinte formato:
       legenda?: string;
       hashtags?: string[];
       prompt_imagem?: string;
+      arte?: { subtitulo?: string; posicao_texto?: "topo" | "base"; cor_destaque?: string };
     } = {};
 
     try {
-      const bruto = await gerarTextoIA(systemPrompt);
-      const limpo = bruto.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-      conteudo = JSON.parse(limpo);
+      conteudo = JSON.parse(await gerarTextoIA(systemPrompt, FORMATO_POST));
     } catch (error) {
       console.error("Erro ao gerar texto com IA:", error);
       throw new Error(
         error instanceof Error && error.message.includes("402")
-          ? "Créditos de IA esgotados. Adicione créditos no workspace para continuar."
+          ? "O serviço de IA está sem saldo no momento. Avise o suporte."
           : "Não conseguimos gerar o texto do post agora. Tente novamente.",
       );
     }
@@ -111,16 +131,17 @@ Responda APENAS em JSON válido no seguinte formato:
     let imagem_url = "";
     try {
       const b64 = await gerarImagemIA(
-        conteudo.prompt_imagem ||
-          `Professional Instagram post image for ${nicho}, ${palavras_chave}, high quality, realistic`,
+        `${
+          conteudo.prompt_imagem || `Professional photo for ${nicho}, ${palavras_chave}`
+        }. Realistic photograph, natural light, no text, no letters, no logo, no watermark`,
       );
 
       if (b64) {
         const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-        const path = `${context.userId}/${crypto.randomUUID()}.png`;
+        const path = `${context.userId}/${crypto.randomUUID()}.jpg`;
         const { error: upErr } = await context.supabase.storage
           .from("posts-instagram")
-          .upload(path, bytes, { contentType: "image/png", upsert: true });
+          .upload(path, bytes, { contentType: "image/jpeg", upsert: true });
         if (upErr) throw upErr;
         const { data: signed } = await context.supabase.storage
           .from("posts-instagram")
@@ -141,5 +162,12 @@ Responda APENAS em JSON válido no seguinte formato:
       legenda: conteudo.legenda || "",
       hashtags,
       imagem_url,
+      arte: {
+        subtitulo: (conteudo.arte?.subtitulo ?? "").slice(0, 90),
+        posicao: conteudo.arte?.posicao_texto === "topo" ? ("topo" as const) : ("base" as const),
+        cor: /^#[0-9a-f]{6}$/i.test(conteudo.arte?.cor_destaque ?? "")
+          ? conteudo.arte!.cor_destaque!
+          : "#7C3AED",
+      },
     };
   });

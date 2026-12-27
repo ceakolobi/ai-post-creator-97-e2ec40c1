@@ -125,14 +125,19 @@ export type StatusDeUso = {
   motivo: "trial_expirado" | "limite" | null;
 };
 
-export function calcularUso(posts: Post[] | undefined, sub: Subscription | null | undefined): StatusDeUso {
+export function calcularUso(
+  posts: Post[] | undefined,
+  sub: Subscription | null | undefined,
+  isAdmin = false,
+): StatusDeUso {
   const inicio = inicioDoMes();
   const usadosNoMes = (posts ?? []).filter((p) => p.created_at >= inicio).length;
   const status = sub?.status ?? "trial";
-  const limite = limiteDoPlano(sub?.plano_ativo, status);
+  // O administrador usa o próprio sistema sem prazo nem limite.
+  const limite = isAdmin ? -1 : limiteDoPlano(sub?.plano_ativo, status);
   const ilimitado = limite === -1;
   const trialDias = diasRestantesTrial(sub);
-  const trialExpirado = status === "trial" && trialDias <= 0;
+  const trialExpirado = !isAdmin && status === "trial" && trialDias <= 0;
   const restantes = ilimitado ? Infinity : Math.max(0, limite - usadosNoMes);
   const bloqueado = trialExpirado || (!ilimitado && restantes <= 0);
   return {

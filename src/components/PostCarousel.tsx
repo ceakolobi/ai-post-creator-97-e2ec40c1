@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 
 type PostItem = { nicho: string; imagem: string; legenda: string };
 
@@ -39,30 +38,10 @@ const postsExemplos: PostItem[] = [
 ];
 
 export function PostCarousel() {
-  const [posts, setPosts] = useState<PostItem[]>(postsExemplos);
+  const posts = postsExemplos;
   const [index, setIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  useEffect(() => {
-    supabase
-      .from("posts_gerados")
-      .select("nicho, legenda, imagem_url")
-      .not("imagem_url", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(12)
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          setPosts(
-            data.map((p) => ({
-              nicho: p.nicho ?? "Hagoth",
-              imagem: p.imagem_url as string,
-              legenda: p.legenda,
-            }))
-          );
-        }
-      });
-  }, []);
 
   const scrollToIndex = useCallback((i: number) => {
     const el = itemRefs.current[i];
@@ -113,9 +92,9 @@ export function PostCarousel() {
   return (
     <div className="relative mx-auto max-w-6xl px-4 py-16">
       <div className="text-center">
-        <h2 className="text-3xl font-bold">Posts criados com o Hagoth</h2>
+        <h2 className="text-3xl font-bold">O que você pode criar com o Hagoth</h2>
         <p className="mt-2 text-muted-foreground">
-          Gerados por clientes reais — sem designer, sem agência.
+          Exemplos por segmento, para você ter ideia do que dá para criar.
         </p>
       </div>
 

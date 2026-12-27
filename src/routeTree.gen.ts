@@ -24,6 +24,7 @@ import { Route as AuthenticatedCriarRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedMeusPostsRouteImport } from './routes/_authenticated/meus-posts'
 import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authenticated/minha-conta'
+import { Route as AuthenticatedVideosRouteImport } from './routes/_authenticated/videos'
 import { Route as AuthenticatedPostPostIdRouteImport } from './routes/_authenticated/post.$postId'
 import { Route as ApiPublicKiwifyWebhookRouteImport } from './routes/api/public/kiwify-webhook'
 import { Route as ApiWebhooksKiwifyRouteImport } from './routes/api/webhooks/kiwify'
@@ -103,6 +104,11 @@ const AuthenticatedMinhaContaRoute = AuthenticatedMinhaContaRouteImport.update({
   path: '/minha-conta',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVideosRoute = AuthenticatedVideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPostPostIdRoute = AuthenticatedPostPostIdRouteImport.update({
   id: '/post/$postId',
   path: '/post/$postId',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/meus-posts': typeof AuthenticatedMeusPostsRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
+  '/videos': typeof AuthenticatedVideosRoute
   '/post/$postId': typeof AuthenticatedPostPostIdRoute
   '/api/public/kiwify-webhook': typeof ApiPublicKiwifyWebhookRoute
   '/api/webhooks/kiwify': typeof ApiWebhooksKiwifyRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/meus-posts': typeof AuthenticatedMeusPostsRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
+  '/videos': typeof AuthenticatedVideosRoute
   '/post/$postId': typeof AuthenticatedPostPostIdRoute
   '/api/public/kiwify-webhook': typeof ApiPublicKiwifyWebhookRoute
   '/api/webhooks/kiwify': typeof ApiWebhooksKiwifyRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/meus-posts': typeof AuthenticatedMeusPostsRoute
   '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
+  '/_authenticated/videos': typeof AuthenticatedVideosRoute
   '/_authenticated/post/$postId': typeof AuthenticatedPostPostIdRoute
   '/api/public/kiwify-webhook': typeof ApiPublicKiwifyWebhookRoute
   '/api/webhooks/kiwify': typeof ApiWebhooksKiwifyRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/meus-posts'
     | '/minha-conta'
+    | '/videos'
     | '/post/$postId'
     | '/api/public/kiwify-webhook'
     | '/api/webhooks/kiwify'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/meus-posts'
     | '/minha-conta'
+    | '/videos'
     | '/post/$postId'
     | '/api/public/kiwify-webhook'
     | '/api/webhooks/kiwify'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/meus-posts'
     | '/_authenticated/minha-conta'
+    | '/_authenticated/videos'
     | '/_authenticated/post/$postId'
     | '/api/public/kiwify-webhook'
     | '/api/webhooks/kiwify'
@@ -359,6 +371,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMinhaContaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/videos': {
+      id: '/_authenticated/videos'
+      path: '/videos'
+      fullPath: '/videos'
+      preLoaderRoute: typeof AuthenticatedVideosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/post/$postId': {
       id: '/_authenticated/post/$postId'
       path: '/post/$postId'
@@ -391,6 +410,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedMeusPostsRoute: typeof AuthenticatedMeusPostsRoute
   AuthenticatedMinhaContaRoute: typeof AuthenticatedMinhaContaRoute
+  AuthenticatedVideosRoute: typeof AuthenticatedVideosRoute
   AuthenticatedPostPostIdRoute: typeof AuthenticatedPostPostIdRoute
 }
 
@@ -402,6 +422,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedMeusPostsRoute: AuthenticatedMeusPostsRoute,
   AuthenticatedMinhaContaRoute: AuthenticatedMinhaContaRoute,
+  AuthenticatedVideosRoute: AuthenticatedVideosRoute,
   AuthenticatedPostPostIdRoute: AuthenticatedPostPostIdRoute,
 }
 

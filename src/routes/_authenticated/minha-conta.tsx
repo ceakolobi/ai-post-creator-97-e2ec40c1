@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Planos } from "@/components/Planos";
 import { useAuth } from "@/hooks/useAuth";
-import { calcularUso, useFeedbacks, usePosts, useProfile, useSubscription } from "@/lib/data";
+import { calcularUso, useFeedbacks, usePosts, useIsAdmin, useProfile, useSubscription } from "@/lib/data";
 import { nomeDoPlano } from "@/lib/plans";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
@@ -32,9 +32,10 @@ function MinhaConta() {
   const queryClient = useQueryClient();
   const { data: perfil } = useProfile();
   const { data: sub } = useSubscription();
+  const { data: isAdmin } = useIsAdmin();
   const { data: posts } = usePosts();
   const { data: feedbacks } = useFeedbacks();
-  const uso = calcularUso(posts, sub);
+  const uso = calcularUso(posts, sub, !!isAdmin);
 
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
@@ -177,7 +178,7 @@ function MinhaConta() {
                 {sub?.status === "trial" ? "Teste grátis" : nomeDoPlano(sub?.plano_ativo, sub?.status ?? "trial")}
               </Badge>
             </div>
-            {sub?.status === "trial" && (
+            {sub?.status === "trial" && !isAdmin && (
               <p className="mt-2 text-sm text-muted-foreground">
                 {uso.trialDias > 0
                   ? `${uso.trialDias} dia(s) restantes do seu teste de 7 dias.`
