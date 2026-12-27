@@ -139,9 +139,11 @@ export function calcularUso(
   const limite = isAdmin ? -1 : limiteDoPlano(sub?.plano_ativo, status);
   const ilimitado = limite === -1;
   const trialDias = diasRestantesTrial(sub);
-  const trialExpirado = !isAdmin && status === "trial" && trialDias <= 0;
+  // Enquanto a assinatura carrega (undefined), a tela não pode dizer que o teste acabou.
+  const carregando = sub === undefined;
+  const trialExpirado = !carregando && !isAdmin && status === "trial" && trialDias <= 0;
   const restantes = ilimitado ? Infinity : Math.max(0, limite - usadosNoMes);
-  const bloqueado = trialExpirado || (!ilimitado && restantes <= 0);
+  const bloqueado = !carregando && (trialExpirado || (!ilimitado && restantes <= 0));
   return {
     usadosNoMes,
     limite,
