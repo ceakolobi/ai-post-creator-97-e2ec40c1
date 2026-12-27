@@ -233,7 +233,7 @@ function Videos() {
         />
       )}
       <p className="text-xs text-muted-foreground">
-        Vídeos gerados com MoneyPrinterTurbo (© 2024 Harry, licença MIT). Cenas: Pexels.
+        Vídeos gerados com MoneyPrinterTurbo (© 2024 Harry, licença MIT). Cenas: Pixabay.
       </p>
     </div>
   );

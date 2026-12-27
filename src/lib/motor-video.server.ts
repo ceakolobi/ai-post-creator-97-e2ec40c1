@@ -44,7 +44,7 @@ export async function iniciarVideo(p: { tema: string; roteiro: string; termos: s
       video_script: p.roteiro,
       video_terms: p.termos,
       video_aspect: "9:16",
-      video_source: "pexels",
+      video_source: "pixabay",
       video_clip_duration: 4,
       video_count: 1,
       video_language: "pt-BR",

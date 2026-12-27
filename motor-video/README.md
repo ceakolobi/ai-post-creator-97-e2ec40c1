@@ -6,7 +6,7 @@ Versão fixada: `dc8c82c7e6dd0c7c8b1c938ee36e83254861acb1`.
 
 ## No EasyPanel
 1. Novo serviço no mesmo projeto do Hagoth, apontando para este repositório, pasta `motor-video`, Dockerfile.
-2. Variáveis: `MOTOR_VIDEO_KEY` (gere com `openssl rand -hex 32`) e `PEXELS_API_KEY` (grátis em pexels.com/api).
+2. Variáveis: `MOTOR_VIDEO_KEY` (gere com `openssl rand -hex 32`) e `PIXABAY_API_KEY` (grátis em pixabay.com/api/docs).
 3. **Não criar domínio público.** O Hagoth acessa pela rede interna, porta 8080.
 4. Volume em `/motor/storage`. Mínimo recomendado pelo projeto: 4 núcleos e 4 GB de RAM.
 
@@ -14,6 +14,7 @@ Versão fixada: `dc8c82c7e6dd0c7c8b1c938ee36e83254861acb1`.
 | Variável | Valor |
 |---|---|
 | ANTHROPIC_API_KEY | chave da Claude (com saldo) |
+| PIXABAY_API_KEY | fotos reais dos posts; sem ela, a imagem sai do Pollinations com marca d'água |
 | CLAUDE_MODEL | opcional, padrão `claude-sonnet-5-6` |
 | MOTOR_VIDEO_URL | endereço interno do motor, ex. http://hagoth_motor:8080 |
 | MOTOR_VIDEO_KEY | a mesma chave do motor |

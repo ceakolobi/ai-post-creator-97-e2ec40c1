@@ -521,6 +521,7 @@ function CriarPost() {
             <Badge className="bg-gradient-brand text-primary-foreground">novo</Badge>
           </div>
           <PostPreview post={resultado} marca={marca} onFavoritar={favoritar} onGerarOutra={() => enviar()} />
+          <p className="mt-3 text-xs text-muted-foreground">Fotos: Pixabay.</p>
         </div>
       )}
         </TabsContent>

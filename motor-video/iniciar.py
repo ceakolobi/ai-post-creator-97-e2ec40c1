@@ -6,11 +6,11 @@ import sys
 import toml
 
 chave = os.environ.get("MOTOR_VIDEO_KEY", "")
-pexels = os.environ.get("PEXELS_API_KEY", "")
+pixabay = os.environ.get("PIXABAY_API_KEY", "")
 if len(chave) < 32:
     sys.exit("MOTOR_VIDEO_KEY precisa ter pelo menos 32 caracteres.")
-if not pexels:
-    sys.exit("PEXELS_API_KEY ausente.")
+if not pixabay:
+    sys.exit("PIXABAY_API_KEY ausente.")
 
 raiz = pathlib.Path(__file__).resolve().parent
 cfg = toml.loads((raiz / "config.example.toml").read_text(encoding="utf-8"))
@@ -18,8 +18,8 @@ cfg["listen_host"] = "0.0.0.0"
 cfg["listen_port"] = 8080
 cfg["app"].update(
     api_key=chave,
-    video_source="pexels",
-    pexels_api_keys=[pexels],
+    video_source="pixabay",
+    pixabay_api_keys=[pixabay],
     max_concurrent_tasks=int(os.environ.get("MAX_VIDEOS_SIMULTANEOS", "1")),
     upload_post_enabled=False,
     upload_post_auto_upload=False,

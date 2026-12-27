@@ -5,12 +5,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const FORMATO_POST = {
   type: "object",
   additionalProperties: false,
-  required: ["titulo_curto", "legenda", "hashtags", "prompt_imagem", "arte"],
+  required: ["titulo_curto", "legenda", "hashtags", "prompt_imagem", "busca_foto", "arte"],
   properties: {
     titulo_curto: { type: "string" },
     legenda: { type: "string" },
     hashtags: { type: "array", items: { type: "string" } },
     prompt_imagem: { type: "string" },
+    busca_foto: { type: "array", items: { type: "string" } },
     arte: {
       type: "object",
       additionalProperties: false,
@@ -103,8 +104,9 @@ REGRAS:
 4. Se o assunto for proteção veicular, nunca use "seguro", "seguradora" ou "apólice".
 5. "hashtags": de 5 a 8, cada uma começando com #.
 6. "prompt_imagem": em inglês, descreve UMA fotografia realista que combine com o nicho, com espaço livre e calmo na área do texto. A foto NÃO pode ter textos, letras, números, logotipos nem marcas: o texto entra depois, por cima.
-7. "arte": "subtitulo" com até 70 caracteres que completa o título; "posicao_texto" diz onde fica o espaço livre da foto; "cor_destaque" em hexadecimal (#RRGGBB)${cores_marca ? ", use a primeira cor da marca" : ", combinando com a foto"}.
-8. Tudo em português do Brasil, com acentos corretos, menos "prompt_imagem".`;
+7. "busca_foto": 3 buscas em inglês para um banco de fotos, da mais específica à mais geral, com 1 a 3 palavras cada, só coisas que se fotografam (exemplo: "barber shop", "haircut", "salon").
+8. "arte": "subtitulo" com até 70 caracteres que completa o título; "posicao_texto" diz onde fica o espaço livre da foto; "cor_destaque" em hexadecimal (#RRGGBB)${cores_marca ? ", use a primeira cor da marca" : ", combinando com a foto"}.
+9. Tudo em português do Brasil, com acentos corretos, menos "prompt_imagem" e "busca_foto".`;
 
 
     const { gerarTextoIA, gerarImagemIA } = await import("@/lib/ai-gateway.server");
@@ -114,6 +116,7 @@ REGRAS:
       legenda?: string;
       hashtags?: string[];
       prompt_imagem?: string;
+      busca_foto?: string[];
       arte?: { subtitulo?: string; posicao_texto?: "topo" | "base"; cor_destaque?: string };
     } = {};
 
@@ -129,15 +132,19 @@ REGRAS:
     }
 
     let imagem_url = "";
+    let posicaoTexto: "topo" | "base" = conteudo.arte?.posicao_texto === "topo" ? "topo" : "base";
     try {
-      const b64 = await gerarImagemIA(
-        `${
+      const foto = await gerarImagemIA({
+        prompt: `${
           conteudo.prompt_imagem || `Professional photo for ${nicho}, ${palavras_chave}`
         }. Realistic photograph, natural light, no text, no letters, no logo, no watermark`,
-      );
+        termos: (conteudo.busca_foto ?? []).slice(0, 3),
+        assunto: `${nicho}. ${conteudo.titulo_curto ?? ""}. ${conteudo.prompt_imagem ?? ""}`,
+      });
 
-      if (b64) {
-        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      if (foto) {
+        if (foto.posicao) posicaoTexto = foto.posicao;
+        const bytes = Uint8Array.from(atob(foto.b64), (c) => c.charCodeAt(0));
         const path = `${context.userId}/${crypto.randomUUID()}.jpg`;
         const { error: upErr } = await context.supabase.storage
           .from("posts-instagram")
@@ -164,7 +171,7 @@ REGRAS:
       imagem_url,
       arte: {
         subtitulo: (conteudo.arte?.subtitulo ?? "").slice(0, 90),
-        posicao: conteudo.arte?.posicao_texto === "topo" ? ("topo" as const) : ("base" as const),
+        posicao: posicaoTexto,
         cor: /^#[0-9a-f]{6}$/i.test(conteudo.arte?.cor_destaque ?? "")
           ? conteudo.arte!.cor_destaque!
           : "#7C3AED",
