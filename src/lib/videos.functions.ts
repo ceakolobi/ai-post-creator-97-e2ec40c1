@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { REDES_VIDEO, VOZES, type Publicacao, type RedeVideo, type Video } from "@/lib/video";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// As tabelas novas ainda não estão em types.ts, que o Lovable gera sozinho.
+// As tabelas novas ainda não estão em types.ts.
 const banco = (context: { supabase: unknown }) => context.supabase as any;
 const idsRedes = REDES_VIDEO.map((r) => r.id) as [RedeVideo, ...RedeVideo[]];
 const idsVozes = VOZES.map((v) => v.id) as [string, ...string[]];

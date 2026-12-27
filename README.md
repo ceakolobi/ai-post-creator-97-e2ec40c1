@@ -1,6 +1,6 @@
 # Insta Creator Suite
 
-PROMPT PARA O LOVABLE — Hagoth (SaaS de geração de posts para Instagram com IA)
+Hagoth (SaaS de geração de posts para Instagram com IA)
 
 Construa uma aplicação web completa chamada Hagoth. É um SaaS onde o usuário descreve seu nicho e recebe posts prontos para Instagram (legenda + hashtags + imagem gerada por IA), com histórico, área do cliente e painel administrativo.
 
@@ -281,16 +281,6 @@ Não implementar gateway de pagamento agora
 Não deixar nenhuma tabela sem RLS
 
 Não expor chaves de API ou service role key no frontend
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/4ba77c3c-d594-46bf-b295-e7e7a65e68f3).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
