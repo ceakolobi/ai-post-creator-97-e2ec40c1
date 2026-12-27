@@ -119,7 +119,7 @@ const recursos = [
   {
     icone: ShieldCheck,
     titulo: "Conteúdo só seu",
-    texto: "Cada post é gerado do zero para você — nada de modelos repetidos ou banco de imagens.",
+    texto: "Texto, título e arte são montados para o seu negócio a cada post, e o desenho muda para o perfil não ficar repetido.",
   },
 ];
 
