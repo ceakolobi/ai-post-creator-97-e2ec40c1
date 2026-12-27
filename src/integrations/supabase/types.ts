@@ -156,6 +156,7 @@ export type Database = {
       }
       posts_gerados: {
         Row: {
+          arte: Json | null
           created_at: string
           favorito: boolean
           formato: string
@@ -171,6 +172,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          arte?: Json | null
           created_at?: string
           favorito?: boolean
           formato?: string
@@ -186,6 +188,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          arte?: Json | null
           created_at?: string
           favorito?: boolean
           formato?: string

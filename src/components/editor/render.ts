@@ -125,8 +125,9 @@ export async function renderDocumento(doc: Documento, escala = 1): Promise<HTMLC
           const k = Math.max(l.w / img.naturalWidth, l.h / img.naturalHeight);
           const sw = l.w / k;
           const sh = l.h / k;
-          const sx = (img.naturalWidth - sw) * (l.focoX ?? 0.5);
-          const sy = (img.naturalHeight - sh) * (l.focoY ?? 0.5);
+          const dentro = (v: number, max: number) => Math.max(0, Math.min(max, v));
+          const sx = dentro(img.naturalWidth * (l.focoX ?? 0.5) - sw / 2, img.naturalWidth - sw);
+          const sy = dentro(img.naturalHeight * (l.focoY ?? 0.5) - sh * (l.alvoY ?? 0.5), img.naturalHeight - sh);
           ctx.drawImage(img, sx, sy, sw, sh, 0, 0, l.w, l.h);
         } else {
           ctx.drawImage(img, 0, 0, l.w, l.h);

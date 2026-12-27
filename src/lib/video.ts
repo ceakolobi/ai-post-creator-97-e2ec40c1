@@ -30,7 +30,8 @@ export type Video = {
 export type Publicacao = {
   id: string;
   user_id: string;
-  video_id: string;
+  video_id: string | null;
+  post_id: string | null;
   redes: RedeVideo[];
   agendado_para: string | null;
   status: "enviando" | "agendado" | "publicado" | "parcial" | "erro";

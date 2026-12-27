@@ -95,7 +95,7 @@ function Videos() {
     if (ocupado) return;
     setOcupado("conectar");
     try {
-      const { url } = await fnConectar();
+      const { url } = await fnConectar({ data: { voltar: "/videos" } });
       window.location.assign(url);
     } catch (err) {
       toast.error(msg(err, "Não conseguimos abrir a conexão."));

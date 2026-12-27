@@ -154,11 +154,11 @@ function MeusPosts() {
                     alt={p.titulo_curto ?? p.nicho}
                     loading="lazy"
                     width={600}
-                    height={600}
-                    className="aspect-square w-full object-cover"
+                    height={750}
+                    className="aspect-[4/5] w-full bg-secondary object-contain"
                   />
                 ) : (
-                  <div className="flex aspect-square w-full items-center justify-center bg-secondary">
+                  <div className="flex aspect-[4/5] w-full items-center justify-center bg-secondary">
                     <ImageOff className="size-6 text-muted-foreground" />
                   </div>
                 )}

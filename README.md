@@ -282,6 +282,18 @@ Não deixar nenhuma tabela sem RLS
 
 Não expor chaves de API ou service role key no frontend
 
+## Como um post é feito
+
+1. O Claude escreve título, legenda, hashtags, botão e diz o tipo de negócio.
+2. `src/lib/nichos-arte.ts` escolhe o modelo daquele grupo, sem repetir os últimos.
+3. A foto vem do Pixabay; o Claude vê as opções, escolhe e marca onde está o assunto.
+4. `src/lib/modelos-arte.ts` tem os 10 desenhos e `src/lib/arte-post.ts` monta a imagem 4:5 com o logo dentro.
+5. As camadas ficam em `posts_gerados.arte`. Por isso dá para pedir mudanças ("O que você quer mudar?"), trocar o modelo e desfazer.
+6. `registrar_uso` conta cada uso da IA no banco: 10 mudanças por post e, por mês, até o dobro de tentativas do limite do plano. Os limites estão em `src/lib/plans.ts` e na função `private.limite_posts`; mude nos dois.
+7. **Publicar no Instagram e no Facebook** usa o Upload-Post. O botão só aparece quando existe `UPLOAD_POST_KEY` no servidor.
+
+A separação entre estilo e conteúdo foi inspirada no [Slyd](https://github.com/venukumaraitech/slyd) (MIT, © 2026 Venu Kumar Mutyala and Slyd contributors).
+
 ## Onde roda
 
 - **Site:** hagoth.antum.com.br, serviço `hagoth` no EasyPanel (Docker, porta 3000).

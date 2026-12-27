@@ -69,7 +69,7 @@ export function LogoMarca() {
         <div>
           <h2 className="text-lg font-semibold">Logo da marca</h2>
           <p className="text-sm text-muted-foreground">
-            Envie sua logo em PNG com fundo transparente e escolha onde ela aparece na imagem.
+            Envie sua logo em PNG com fundo transparente. Ela entra nos próximos posts, do lado que você escolher, sem cobrir o texto.
           </p>
         </div>
         <div className="flex gap-2">

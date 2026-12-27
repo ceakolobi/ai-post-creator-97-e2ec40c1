@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PostPreview } from "@/components/PostPreview";
 import { usePosts } from "@/lib/data";
+import { useMarca } from "@/lib/logo";
 
 export const Route = createFileRoute("/_authenticated/post/$postId")({
   head: () => ({
@@ -25,6 +26,7 @@ function DetalhePost() {
   const { data: posts, isLoading } = usePosts();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const marca = useMarca();
   const post = posts?.find((p) => p.id === postId);
 
   async function favoritar() {
@@ -70,7 +72,7 @@ function DetalhePost() {
           </p>
         </div>
       ) : (
-        <PostPreview post={post} onFavoritar={favoritar} onExcluir={excluir} />
+        <PostPreview key={post.id} post={post} marca={marca} onFavoritar={favoritar} onExcluir={excluir} />
       )}
     </div>
   );

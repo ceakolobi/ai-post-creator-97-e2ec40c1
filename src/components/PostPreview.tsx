@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Copy, Check, Download, Heart, RefreshCw, Trash2 } from "lucide-react";
 import { AgendarDialog } from "@/components/AgendarDialog";
+import { MudarPost } from "@/components/MudarPost";
+import { PublicarPost } from "@/components/PublicarPost";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { Post } from "@/lib/data";
@@ -13,17 +15,21 @@ export function legendaCompleta(post: Pick<Post, "legenda" | "hashtags">) {
 
 export function PostPreview({
   post,
-  marca,
+  marca: marcaDoPerfil,
   onFavoritar,
   onExcluir,
   onGerarOutra,
+  onMudar,
 }: {
   post: Post;
   marca?: MarcaConfig | null;
   onFavoritar?: () => void;
   onExcluir?: () => void;
   onGerarOutra?: () => void;
+  onMudar?: (post: Post) => void;
 }) {
+  // Nas artes em camadas o logo já está dentro da imagem.
+  const marca = post.arte ? null : marcaDoPerfil;
   const [copiado, setCopiado] = useState(false);
 
   async function copiar() {
@@ -51,7 +57,7 @@ export function PostPreview({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `hagoth-${post.id.slice(0, 8)}.png`;
+      a.download = `hagoth-${post.id.slice(0, 8)}.${blob.type === "image/png" ? "png" : "jpg"}`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Download iniciado");
@@ -74,8 +80,8 @@ export function PostPreview({
               src={post.imagem_url}
               alt={post.titulo_curto ?? "Imagem gerada para o post"}
               width={1080}
-              height={1080}
-              className="aspect-square w-full object-cover"
+              height={post.arte ? 1350 : 1080}
+              className={cn("w-full", post.arte ? "h-auto" : "aspect-square object-cover")}
             />
             {marca && (
               <img
@@ -108,7 +114,10 @@ export function PostPreview({
           </p>
         </div>
 
+        {post.arte && <MudarPost post={post} marca={marcaDoPerfil ?? null} {...(onMudar ? { onMudar } : {})} />}
+
         <div className="flex flex-wrap gap-2">
+          {post.arte && <PublicarPost post={post} />}
           {post.imagem_url && (
             <Button variant="hero" onClick={baixarECopiar}>
               <Download />

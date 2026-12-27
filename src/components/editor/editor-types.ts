@@ -63,9 +63,11 @@ export type ImageLayer = BaseLayer & {
   radius: number;
   /** Corta a foto para preencher a caixa, sem esticar. */
   cobrir?: boolean;
-  /** Parte da foto que fica no centro do corte, de 0 a 1. */
+  /** Onde está o assunto na foto, de 0 a 1. */
   focoX?: number;
   focoY?: number;
+  /** Em que altura da caixa o assunto deve ficar, de 0 a 1. */
+  alvoY?: number;
 };
 
 export type ShapeLayer = BaseLayer & {
@@ -84,6 +86,8 @@ export type Documento = {
   fundo: string;
   fundoFim: string;
   fundoGradiente: boolean;
+  /** Modelo que gerou a arte, quando veio da IA. */
+  modelo?: string;
   layers: Layer[];
 };
 

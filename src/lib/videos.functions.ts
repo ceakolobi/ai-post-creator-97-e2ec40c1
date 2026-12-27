@@ -112,7 +112,7 @@ export const listarVideos = createServerFn({ method: "GET" })
     const db = banco(context);
     const [v, p] = await Promise.all([
       db.from("videos_gerados").select("*").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(30),
-      db.from("publicacoes").select("*").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(60),
+      db.from("publicacoes").select("*").eq("user_id", context.userId).not("video_id", "is", null).order("created_at", { ascending: false }).limit(60),
     ]);
     if (v.error || p.error) throw new Error("Não conseguimos carregar os seus vídeos.");
     const videos = v.data as Video[];
@@ -146,21 +146,8 @@ export const listarVideos = createServerFn({ method: "GET" })
       }
     }
 
-    const agora = Date.now();
-    const abertas = publicacoes.filter(
-      (x) => x.status === "enviando" || (x.status === "agendado" && x.agendado_para && new Date(x.agendado_para).getTime() < agora),
-    );
-    if (abertas.length) {
-      const { consultarPublicacao } = await import("@/lib/redes.server");
-      await Promise.all(
-        abertas.slice(0, 10).map(async (pub) => {
-          const novo = await consultarPublicacao(pub).catch(() => null);
-          if (!novo) return;
-          const { error } = await db.from("publicacoes").update(novo).eq("id", pub.id);
-          if (!error) Object.assign(pub, novo);
-        }),
-      );
-    }
+    const { avancarPublicacoes } = await import("@/lib/redes.server");
+    await avancarPublicacoes(db, publicacoes);
 
     const caminhos = videos.filter((x) => x.video_path).map((x) => x.video_path as string);
     const links: Record<string, string> = {};
@@ -188,12 +175,15 @@ export const minhasRedes = createServerFn({ method: "GET" })
 
 export const conectarRedes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d) =>
+    z.object({ voltar: z.string().regex(/^\/(videos|post\/[0-9a-f-]{36})$/).default("/videos") }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     const { exigirAcesso } = await import("@/lib/acesso.server");
     await exigirAcesso(context.supabase, context.userId, "conta");
     const { linkDeConexao } = await import("@/lib/redes.server");
     const origem = process.env["APP_URL"] || new URL(getRequest().url).origin;
-    return { url: await linkDeConexao(context.userId, `${origem}/videos`) };
+    return { url: await linkDeConexao(context.userId, `${origem}${data.voltar}`) };
   });
 
 export const publicarVideo = createServerFn({ method: "POST" })
@@ -212,10 +202,6 @@ export const publicarVideo = createServerFn({ method: "POST" })
     const { exigirAcesso } = await import("@/lib/acesso.server");
     await exigirAcesso(context.supabase, context.userId, "conta");
     const db = banco(context);
-    const quando = data.agendado_para ? new Date(data.agendado_para).getTime() : null;
-    if (quando !== null && (quando < Date.now() + 5 * 60_000 || quando > Date.now() + 90 * 86_400_000)) {
-      throw new Error("Escolha um horário entre 5 minutos e 90 dias a partir de agora.");
-    }
     const { data: video } = await db
       .from("videos_gerados")
       .select("*")
@@ -225,14 +211,11 @@ export const publicarVideo = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!video) throw new Error("Este vídeo ainda não está pronto.");
 
-    const { enviarPublicacao, redesConectadas } = await import("@/lib/redes.server");
+    const { conferirPublicacao, publicar } = await import("@/lib/redes.server");
     const redes = [...new Set(data.redes)];
-    const conectadas = await redesConectadas(context.userId);
-    const faltando = redes.filter((r) => !conectadas.includes(r));
-    if (faltando.length) throw new Error(`Conecte antes: ${faltando.join(", ")}.`);
+    const validade = await conferirPublicacao(context.userId, redes, data.agendado_para);
 
     // O caminho é montado aqui, com o dono da sessão, e não lido da linha editável.
-    const validade = Math.ceil(((quando ?? Date.now()) - Date.now()) / 1000) + 48 * 3600;
     const { data: link, error: eLink } = await db.storage
       .from(BUCKET)
       .createSignedUrl(`${context.userId}/${video.id}.mp4`, validade);
@@ -241,30 +224,77 @@ export const publicarVideo = createServerFn({ method: "POST" })
     if (data.legenda !== video.legenda) {
       await db.from("videos_gerados").update({ legenda: data.legenda }).eq("id", video.id);
     }
-    const { data: pub, error } = await db
-      .from("publicacoes")
-      .insert({ video_id: video.id, redes, agendado_para: data.agendado_para })
-      .select("id")
-      .single();
-    if (error) throw new Error("Não conseguimos registrar a publicação.");
-    try {
-      const { jobId } = await enviarPublicacao({
-        id: pub.id,
-        userId: context.userId,
-        redes,
-        videoUrl: link.signedUrl,
-        titulo: video.tema,
-        legenda: data.legenda,
-        agendadoPara: data.agendado_para,
-      });
-      await db.from("publicacoes").update({ status: data.agendado_para ? "agendado" : "enviando", job_id: jobId }).eq("id", pub.id);
-    } catch (e) {
-      const tempo = e instanceof Error && e.name === "TimeoutError";
-      // Sem resposta não quer dizer que falhou: fica "enviando" até o serviço confirmar.
-      if (tempo) return { ok: true };
-      const erro = e instanceof Error ? e.message : "A publicação falhou.";
-      await db.from("publicacoes").update({ status: "erro", erro }).eq("id", pub.id);
-      throw new Error(erro);
-    }
+    await publicar(db, context.userId, {
+      item: { video_id: video.id },
+      redes,
+      arquivo: { video: link.signedUrl },
+      titulo: video.tema,
+      legenda: data.legenda,
+      agendadoPara: data.agendado_para,
+    });
     return { ok: true };
+  });
+
+const idPost = z.object({ post_id: z.string().uuid() });
+
+/** Publica a arte de um post. A imagem já leva o logo dentro. */
+export const publicarPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    idPost
+      .extend({
+        redes: z.array(z.enum(["instagram", "facebook"])).min(1).max(2),
+        legenda: z.string().trim().min(1).max(2200),
+        agendado_para: z.string().datetime().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { exigirAcesso } = await import("@/lib/acesso.server");
+    await exigirAcesso(context.supabase, context.userId, "conta");
+    const db = banco(context);
+    const { data: post } = await db
+      .from("posts_gerados")
+      .select("id, titulo_curto, imagem_url")
+      .eq("id", data.post_id)
+      .eq("user_id", context.userId)
+      .not("arte", "is", null)
+      .maybeSingle();
+    // Só vale arquivo da pasta do próprio usuário; o link é refeito aqui.
+    const caminho = /\/posts-instagram\/([0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg)\?/.exec(post?.imagem_url ?? "")?.[1];
+    if (!caminho?.startsWith(`${context.userId}/`)) throw new Error("Não encontramos a arte deste post.");
+
+    const { conferirPublicacao, publicar } = await import("@/lib/redes.server");
+    const redes = [...new Set(data.redes)];
+    const validade = await conferirPublicacao(context.userId, redes, data.agendado_para);
+    const { data: link } = await db.storage.from("posts-instagram").createSignedUrl(caminho, validade);
+    if (!link) throw new Error("Não encontramos a arte deste post.");
+    await publicar(db, context.userId, {
+      item: { post_id: post.id },
+      redes,
+      arquivo: { foto: link.signedUrl },
+      titulo: post.titulo_curto ?? "Post",
+      legenda: data.legenda,
+      agendadoPara: data.agendado_para,
+    });
+    return { ok: true };
+  });
+
+export const publicacoesDoPost = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => idPost.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = banco(context);
+    const { data: lista, error } = await db
+      .from("publicacoes")
+      .select("*")
+      .eq("user_id", context.userId)
+      .eq("post_id", data.post_id)
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) throw new Error("Não conseguimos carregar as publicações.");
+    const publicacoes = lista as Publicacao[];
+    const { avancarPublicacoes } = await import("@/lib/redes.server");
+    await avancarPublicacoes(db, publicacoes);
+    return publicacoes.map(({ id, redes, status, agendado_para, erro }) => ({ id, redes, status, agendado_para, erro }));
   });

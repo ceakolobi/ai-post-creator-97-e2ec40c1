@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { limiteDoPlano } from "./plans";
+import type { ArteSalva } from "./nichos-arte";
 
 export type Post = {
   id: string;
@@ -17,6 +18,7 @@ export type Post = {
   tom_de_voz: string | null;
   favorito: boolean;
   created_at: string;
+  arte?: ArteSalva | null;
 };
 
 export type Profile = {
@@ -109,7 +111,7 @@ export function usePosts() {
         .eq("user_id", user!.id)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as Post[];
+      return (data ?? []) as unknown as Post[];
     },
   });
 }

@@ -1,4 +1,4 @@
-import { montarArtePost } from "@/lib/arte-post";
+import { montarArte } from "@/lib/arte-post";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,7 +34,8 @@ import { PlanosUpgrade } from "@/components/PlanosUpgrade";
 
 import { useMarca } from "@/lib/logo";
 import { useAuth } from "@/hooks/useAuth";
-import { calcularUso, usePosts, useIsAdmin, useSubscription, type Post } from "@/lib/data";
+import { calcularUso, usePosts, useIsAdmin, useProfile, useSubscription, type Post } from "@/lib/data";
+import type { Json } from "@/integrations/supabase/types";
 import { normalizarHashtags } from "@/lib/n8n";
 import { gerarPostComIA } from "@/lib/ai-generator.functions.ts";
 
@@ -80,6 +81,7 @@ function CriarPost() {
   const usageGerarPost = useServerFn(gerarPostComIA);
   const uso = calcularUso(posts, sub, !!isAdmin);
   const marca = useMarca();
+  const { data: perfil } = useProfile();
 
   const [nicho, setNicho] = useState("");
   const [palavras, setPalavras] = useState("");
@@ -164,26 +166,17 @@ function CriarPost() {
 
       });
 
-      // A foto vem sem texto: o título é escrito aqui, para sair sem erro de português.
+      // A foto vem limpa: texto, cor e logo entram aqui, em camadas que dá para mudar depois.
       let imagemFinal = resposta.imagem_url;
-      if (imagemFinal) {
+      let arte = resposta.arte;
+      if (arte) {
         setMensagem("Montando a arte final...");
-        imagemFinal = await montarArtePost(user.id, {
-          foto: resposta.imagem_url,
-          titulo: resposta.titulo_curto,
-          ...resposta.arte,
-          ...(usarCores ? { cor: cor1 } : {}),
-          destaques: usarDestaques ? destaques.map((d) => d.trim()).filter(Boolean) : [],
-          evento: usarEvento
-            ? [eventoNome, [eventoData.split("-").reverse().join("/"), eventoHora].filter(Boolean).join(" às "), eventoLocal]
-                .map((t) => t.trim())
-                .filter(Boolean)
-            : [],
-          cta: usarCta ? cta.trim() : "",
-        }).catch((e) => {
+        try {
+          imagemFinal = await montarArte(user.id, arte, { nome: perfil?.nome_negocio ?? "", logo: marca });
+        } catch (e) {
           console.error("Arte final:", e);
-          return resposta.imagem_url;
-        });
+          arte = null;
+        }
       }
 
       const hashtags = normalizarHashtags(resposta.hashtags);
@@ -196,7 +189,7 @@ function CriarPost() {
         .order("created_at", { ascending: false })
         .limit(1);
 
-      let salvo = (jaExiste?.[0] as Post | undefined) ?? null;
+      let salvo = (jaExiste?.[0] as unknown as Post | undefined) ?? null;
       if (!salvo || salvo.legenda !== resposta.legenda) {
         const { data, error } = await supabase
           .from("posts_gerados")
@@ -210,11 +203,12 @@ function CriarPost() {
             imagem_url: imagemFinal || null,
             formato,
             tom_de_voz: tom || null,
+            arte: arte as unknown as Json,
           })
           .select("*")
           .single();
         if (error) throw new Error("O post foi gerado, mas não conseguimos salvá-lo no histórico.");
-        salvo = data as Post;
+        salvo = data as unknown as Post;
       }
 
       setResultado(salvo);
@@ -504,7 +498,7 @@ function CriarPost() {
 
       {gerando && (
         <div className="grid gap-6 rounded-2xl border border-border bg-card p-6 lg:grid-cols-[minmax(0,420px)_1fr]">
-          <div className="aspect-square w-full animate-pulse rounded-2xl bg-secondary" />
+          <div className="aspect-[4/5] w-full animate-pulse rounded-2xl bg-secondary" />
           <div className="space-y-3">
             <div className="h-6 w-2/3 animate-pulse rounded bg-secondary" />
             <div className="h-4 w-full animate-pulse rounded bg-secondary" />
@@ -520,7 +514,13 @@ function CriarPost() {
             <h2 className="text-2xl">Seu post está pronto</h2>
             <Badge className="bg-gradient-brand text-primary-foreground">novo</Badge>
           </div>
-          <PostPreview post={resultado} marca={marca} onFavoritar={favoritar} onGerarOutra={() => enviar()} />
+          <PostPreview
+            post={resultado}
+            marca={marca}
+            onFavoritar={favoritar}
+            onGerarOutra={() => enviar()}
+            onMudar={setResultado}
+          />
           <p className="mt-3 text-xs text-muted-foreground">Fotos: Pixabay.</p>
         </div>
       )}

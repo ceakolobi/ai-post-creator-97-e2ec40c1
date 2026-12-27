@@ -33,12 +33,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Descreva seu nicho e receba legenda, hashtags e uma imagem exclusiva criada por IA. Teste grátis por 7 dias.",
+          "Descreva seu nicho e receba legenda, hashtags e uma arte pronta, com foto real e a sua logo. Teste grátis por 7 dias.",
       },
       { property: "og:title", content: "Hagoth — Posts para Instagram com IA" },
       {
         property: "og:description",
-        content: "Legenda, hashtags e imagem exclusiva em segundos. Feito para quem não é designer.",
+        content: "Legenda, hashtags e arte pronta em segundos. Feito para quem não é designer.",
       },
     ],
   }),
@@ -53,8 +53,8 @@ const beneficios = [
   },
   {
     icone: ImageIcon,
-    titulo: "Imagem exclusiva por IA",
-    texto: "Uma arte quadrada única para cada post — nada de banco de imagens repetido.",
+    titulo: "Arte pronta com foto real",
+    texto: "10 modelos de arte. A IA escolhe o que combina com o seu negócio e coloca a sua logo e a sua cor.",
   },
   {
     icone: History,
@@ -132,18 +132,18 @@ const semHagoth = [
 const comHagoth = [
   "Legenda pronta em segundos, no seu tom",
   "Hashtags escolhidas para o seu nicho",
-  "Imagem exclusiva gerada por IA com a sua logo",
+  "Arte com foto real, a sua logo e a sua cor",
   "Um mês de posts planejado em uma tarde",
 ];
 
 const faq = [
   {
     p: "Preciso saber design ou usar Photoshop?",
-    r: "Não. Você descreve o negócio e recebe a arte pronta em formato quadrado, ideal para o feed do Instagram.",
+    r: "Não. Você descreve o negócio e recebe a arte pronta no formato 4:5, que ocupa mais tela no feed do Instagram.",
   },
   {
-    p: "As imagens são exclusivas?",
-    r: "Sim. Cada imagem é criada por inteligência artificial no momento da geração, então não se repete em outras contas.",
+    p: "De onde vêm as imagens?",
+    r: "São fotos reais de um banco de imagens livre para uso comercial. A IA escolhe a foto e monta a arte com o seu texto, a sua cor e a sua logo. A mesma foto pode aparecer em outros lugares, mas a arte é sua.",
   },
   {
     p: "Posso usar em mais de uma rede social?",
@@ -182,8 +182,8 @@ function Landing() {
                 Posts profissionais para Instagram em <span className="text-gradient">segundos</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-                Descreva seu nicho e o Hagoth entrega legenda, hashtags e uma imagem exclusiva criada por
-                inteligência artificial. Pronto para copiar e publicar.
+                Descreva seu nicho e o Hagoth entrega legenda, hashtags e a arte pronta, com foto real e a sua
+                logo. Quer mudar algo? É só pedir para a IA.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild variant="hero" size="xl">

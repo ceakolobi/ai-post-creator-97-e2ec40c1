@@ -48,12 +48,12 @@ export async function gerarTextoIA(
 }
 
 type FotoPixabay = { id: number; webformatURL: string; largeImageURL: string };
-export type FotoEscolhida = { b64: string; posicao?: "topo" | "base" | undefined };
+export type FotoEscolhida = { b64: string; focoX: number; focoY: number };
 
 // O Pixabay pede para guardar cada busca por 24 horas.
 const buscas = new Map<string, { ate: number; fotos: FotoPixabay[] }>();
 
-async function buscarPixabay(key: string, termo: string): Promise<FotoPixabay[]> {
+async function buscarPixabay(key: string, termo: string, emPe: boolean): Promise<FotoPixabay[]> {
   const q = termo
     .toLowerCase()
     .replace(/[^\p{L}\p{N} ]/gu, " ")
@@ -61,7 +61,8 @@ async function buscarPixabay(key: string, termo: string): Promise<FotoPixabay[]>
     .trim()
     .slice(0, 100);
   if (!q) return [];
-  const guardada = buscas.get(q);
+  const chave = `${emPe}|${q}`;
+  const guardada = buscas.get(chave);
   if (guardada && guardada.ate > Date.now()) return guardada.fotos;
 
   const params = new URLSearchParams({
@@ -70,8 +71,9 @@ async function buscarPixabay(key: string, termo: string): Promise<FotoPixabay[]>
     lang: "en",
     image_type: "photo",
     safesearch: "true",
-    min_width: "1200",
-    min_height: "800",
+    orientation: emPe ? "vertical" : "horizontal",
+    min_width: emPe ? "900" : "1200",
+    min_height: emPe ? "1200" : "800",
     per_page: "30",
   });
   const res = await fetch(`https://pixabay.com/api/?${params}`, {
@@ -81,7 +83,7 @@ async function buscarPixabay(key: string, termo: string): Promise<FotoPixabay[]>
   if (!res.ok) throw new Error(`Pixabay ${res.status}`);
   const fotos = ((await res.json()) as { hits?: FotoPixabay[] }).hits ?? [];
   if (buscas.size > 500) buscas.clear();
-  buscas.set(q, { ate: Date.now() + 86_400_000, fotos });
+  buscas.set(chave, { ate: Date.now() + 86_400_000, fotos });
   return fotos;
 }
 
@@ -98,23 +100,29 @@ async function baixar(url: string): Promise<{ b64: string; tipo: string }> {
 const FORMATO_ESCOLHA = {
   type: "object",
   additionalProperties: false,
-  required: ["foto", "posicao_texto"],
+  required: ["foto", "assunto_x", "assunto_y"],
   properties: {
     foto: { type: "integer" },
-    posicao_texto: { type: "string", enum: ["topo", "base"] },
+    assunto_x: { type: "integer" },
+    assunto_y: { type: "integer" },
   },
 };
 
-/** Busca fotos reais e pede ao Claude, que vê as opções, a melhor e o lado livre para o texto. */
+/** Busca fotos reais e pede ao Claude, que vê as opções, a melhor e onde está o assunto nela. */
 async function escolherFotoReal(
   key: string,
   termos: string[],
   assunto: string,
+  emPe: boolean,
 ): Promise<FotoEscolhida | null> {
   let fotos: FotoPixabay[] = [];
-  for (const termo of termos) {
-    fotos = await buscarPixabay(key, termo);
-    if (fotos.length >= 3) break;
+  // Primeiro na posição ideal; se faltar foto, na outra. O corte resolve o resto.
+  busca: for (const posicao of [emPe, !emPe]) {
+    for (const termo of termos) {
+      const achadas = await buscarPixabay(key, termo, posicao);
+      if (achadas.length > fotos.length) fotos = achadas;
+      if (fotos.length >= 3) break busca;
+    }
   }
   if (!fotos.length) return null;
 
@@ -127,7 +135,8 @@ async function escolherFotoReal(
     .map((x) => x.f);
 
   let escolhida = candidatas[0]!;
-  let posicao: "topo" | "base" | undefined;
+  let focoX = 0.5;
+  let focoY = 0.45;
   try {
     const miniaturas = await Promise.all(
       candidatas.map((f) => baixar(f.webformatURL.replace("_640", "_340"))),
@@ -142,19 +151,24 @@ async function escolherFotoReal(
           {
             type: "text",
             text: `Escolha a foto que melhor combina com este post de Instagram: ${assunto}
-A foto será cortada em um quadrado pelo centro. Um título grande vai cobrir a metade de cima ("topo") ou a de baixo ("base").
-Responda "foto" com o número e "posicao_texto" com o lado onde o título NÃO cobre rosto nem o objeto principal. Prefira fotos com um lado calmo e livre. Evite fotos com textos, logotipos ou marcas.`,
+${emPe ? "A foto ocupa a arte inteira e o texto cobre a parte de baixo: prefira fotos com o assunto do meio para cima." : "A foto aparece em um quadro sem texto por cima: prefira fotos com o assunto claro e bem enquadrado."}
+Evite fotos com textos, logotipos ou marcas.
+Responda "foto" com o número. "assunto_x" e "assunto_y" dizem onde fica o centro do rosto ou do objeto principal na foto escolhida, em porcentagem de 0 a 100, a partir do canto de cima à esquerda.`,
           },
         ],
         FORMATO_ESCOLHA,
       ),
-    ) as { foto: number; posicao_texto: "topo" | "base" };
-    escolhida = candidatas[resposta.foto - 1] ?? escolhida;
-    posicao = resposta.posicao_texto;
+    ) as { foto: number; assunto_x: number; assunto_y: number };
+    if (candidatas[resposta.foto - 1]) {
+      escolhida = candidatas[resposta.foto - 1]!;
+      const parte = (v: number) => Math.min(100, Math.max(0, v)) / 100;
+      focoX = parte(resposta.assunto_x);
+      focoY = parte(resposta.assunto_y);
+    }
   } catch (e) {
     console.error("Escolha da foto pela IA falhou, seguindo com a primeira:", e);
   }
-  return { b64: (await baixar(escolhida.largeImageURL)).b64, posicao };
+  return { b64: (await baixar(escolhida.largeImageURL)).b64, focoX, focoY };
 }
 
 /** Foto de fundo do post em base64: foto real do Pixabay ou, sem a chave dele, imagem do Pollinations. */
@@ -162,9 +176,10 @@ export async function gerarImagemIA(p: {
   prompt: string;
   termos: string[];
   assunto: string;
+  emPe: boolean;
 }): Promise<FotoEscolhida | null> {
   const key = process.env["PIXABAY_API_KEY"];
-  if (key) return escolherFotoReal(key, p.termos, p.assunto);
+  if (key) return escolherFotoReal(key, p.termos, p.assunto, p.emPe);
 
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(p.prompt.slice(0, 1500))}?width=1080&height=1080&nologo=true&private=true&model=flux`;
 
@@ -175,7 +190,7 @@ export async function gerarImagemIA(p: {
       if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) {
         throw new Error(`Pollinations imagem ${res.status}`);
       }
-      return { b64: Buffer.from(await res.arrayBuffer()).toString("base64") };
+      return { b64: Buffer.from(await res.arrayBuffer()).toString("base64"), focoX: 0.5, focoY: 0.45 };
     } catch (e) {
       ultimo = e;
     }

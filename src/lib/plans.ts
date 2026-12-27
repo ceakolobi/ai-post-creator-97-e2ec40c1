@@ -15,7 +15,7 @@ export const PLANOS: Plano[] = [
     limite: 10,
     preco: "R$ 0",
     publico: "Todos os novos cadastros",
-    beneficios: ["10 posts em 7 dias", "Legenda + hashtags", "Imagem exclusiva por IA", "Histórico completo"],
+    beneficios: ["10 posts em 7 dias", "Legenda + hashtags", "Arte pronta com a sua logo", "Histórico completo"],
   },
   {
     id: "essencial",

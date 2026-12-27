@@ -67,13 +67,14 @@ export async function enviarPublicacao(p: {
   id: string;
   userId: string;
   redes: RedeVideo[];
-  videoUrl: string;
+  arquivo: { video: string } | { foto: string };
   titulo: string;
   legenda: string;
   agendadoPara: string | null;
 }): Promise<{ jobId: string | null }> {
+  const foto = "foto" in p.arquivo;
   const r = await chamar(
-    "/api/upload",
+    foto ? "/api/upload_photos" : "/api/upload",
     {
       method: "POST",
       // O id da publicação evita postar duas vezes se o pedido for repetido.
@@ -81,10 +82,14 @@ export async function enviarPublicacao(p: {
       body: {
         user: perfilDe(p.userId),
         platform: p.redes,
-        video: p.videoUrl,
-        title: p.redes.length === 1 && p.redes[0] === "youtube" ? p.titulo : p.legenda.slice(0, 2200),
-        youtube_title: p.titulo.slice(0, 100),
-        description: p.legenda,
+        ...("foto" in p.arquivo
+          ? { photos: [p.arquivo.foto], title: p.legenda.slice(0, 2200) }
+          : {
+              video: p.arquivo.video,
+              title: p.redes.length === 1 && p.redes[0] === "youtube" ? p.titulo : p.legenda.slice(0, 2200),
+              youtube_title: p.titulo.slice(0, 100),
+              description: p.legenda,
+            }),
         request_id: p.id,
         external_id: p.id,
         async_upload: true,
@@ -124,4 +129,63 @@ export async function consultarPublicacao(
   }
   if (r.json["status"] === "failed") return { status: "erro", erro: "A rede recusou a publicação." };
   return null;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/** Pergunta ao serviço o resultado das publicações em aberto e guarda a resposta. */
+export async function avancarPublicacoes(db: any, publicacoes: Publicacao[]) {
+  const agora = Date.now();
+  const abertas = publicacoes.filter(
+    (x) => x.status === "enviando" || (x.status === "agendado" && x.agendado_para && new Date(x.agendado_para).getTime() < agora),
+  );
+  await Promise.all(
+    abertas.slice(0, 10).map(async (pub) => {
+      const novo = await consultarPublicacao(pub).catch(() => null);
+      if (!novo) return;
+      const { error } = await db.from("publicacoes").update(novo).eq("id", pub.id);
+      if (!error) Object.assign(pub, novo);
+    }),
+  );
+}
+
+/** Registra, envia e guarda o resultado. Sem resposta não quer dizer que falhou: fica "enviando". */
+export async function publicar(
+  db: any,
+  userId: string,
+  p: {
+    item: { video_id: string } | { post_id: string };
+    redes: RedeVideo[];
+    arquivo: { video: string } | { foto: string };
+    titulo: string;
+    legenda: string;
+    agendadoPara: string | null;
+  },
+) {
+  const { data: pub, error } = await db
+    .from("publicacoes")
+    .insert({ ...p.item, redes: p.redes, agendado_para: p.agendadoPara })
+    .select("id")
+    .single();
+  if (error) throw new Error("Não conseguimos registrar a publicação.");
+  try {
+    const { jobId } = await enviarPublicacao({ id: pub.id, userId, ...p });
+    await db.from("publicacoes").update({ status: p.agendadoPara ? "agendado" : "enviando", job_id: jobId }).eq("id", pub.id);
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") return;
+    const erro = e instanceof Error ? e.message : "A publicação falhou.";
+    await db.from("publicacoes").update({ status: "erro", erro }).eq("id", pub.id);
+    throw new Error(erro);
+  }
+}
+
+/** Valida horário e redes conectadas. Devolve por quantos segundos o arquivo precisa ficar acessível. */
+export async function conferirPublicacao(userId: string, redes: RedeVideo[], agendadoPara: string | null) {
+  const quando = agendadoPara ? new Date(agendadoPara).getTime() : null;
+  if (quando !== null && (quando < Date.now() + 5 * 60_000 || quando > Date.now() + 90 * 86_400_000)) {
+    throw new Error("Escolha um horário entre 5 minutos e 90 dias a partir de agora.");
+  }
+  const conectadas = await redesConectadas(userId);
+  const faltando = redes.filter((r) => !conectadas.includes(r));
+  if (faltando.length) throw new Error(`Conecte antes: ${faltando.join(", ")}.`);
+  return Math.ceil(((quando ?? Date.now()) - Date.now()) / 1000) + 48 * 3600;
 }

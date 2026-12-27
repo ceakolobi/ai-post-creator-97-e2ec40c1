@@ -13,6 +13,7 @@ import {
   type Layer,
 } from "@/components/editor/editor-types";
 import { quebrarLinhas } from "@/components/editor/render";
+import type { IdModelo } from "@/lib/nichos-arte";
 
 export type DadosArte = {
   foto: string;
@@ -177,8 +178,8 @@ function pilha(
   return { layers, topo, fim: topo + altura };
 }
 
-const foto = (d: DadosArte, x: number, y: number, w: number, h: number, radius = 0): Layer =>
-  imagemPadrao(d.foto, { nome: "Foto", x, y, w, h, radius, cobrir: true, focoX: d.focoX ?? 0.5, focoY: d.focoY ?? 0.4 });
+const foto = (d: DadosArte, x: number, y: number, w: number, h: number, radius = 0, alvoY = 0.5): Layer =>
+  imagemPadrao(d.foto, { nome: "Foto", x, y, w, h, radius, cobrir: true, focoX: d.focoX ?? 0.5, focoY: d.focoY ?? 0.45, alvoY });
 const bloco = (nome: string, x: number, y: number, w: number, h: number, fill: string, radius = 0, opacity = 1): Layer =>
   formaPadrao({ nome, x, y, w, h, fill, radius, opacity });
 
@@ -203,7 +204,7 @@ const assinatura = (d: DadosArte, x: number, y: number, w: number, cor: string, 
 
 const doc = (fundo: string, layers: Layer[]): Documento => ({ formato: "post-retrato", fundo, fundoFim: fundo, fundoGradiente: false, layers });
 
-export type ModeloArte = { id: string; nome: string; quando: string; criar: (d: DadosArte) => Documento };
+export type ModeloArte = { id: IdModelo; nome: string; quando: string; criar: (d: DadosArte) => Documento };
 
 export const MODELOS: ModeloArte[] = [
   {
@@ -212,7 +213,7 @@ export const MODELOS: ModeloArte[] = [
     quando: "foto forte e frase curta de impacto",
     criar: (d) => {
       const p = pilha(conteudo(d, { fonte: ANTON, peso: 400, max: 148, linha: 1.12, maiusculas: true }, { titulo: "#FFFFFF", texto: "#E6E6EA", detalhe: legivel(d.cor, "#15151B"), botao: d.cor }), { x: M, y: 420, w: L - M * 2, h: A - 420 - M }, { vertical: "base" });
-      return doc("#07070C", [foto(d, 0, 0, L, A), sombra(Math.max(0, p.topo - 260), A), ...p.layers]);
+      return doc("#07070C", [foto(d, 0, 0, L, A, 0, 0.32), sombra(Math.max(0, p.topo - 260), A), ...p.layers]);
     },
   },
   {
@@ -241,7 +242,7 @@ export const MODELOS: ModeloArte[] = [
     quando: "foto que precisa aparecer inteira e texto explicativo",
     criar: (d) => {
       const p = pilha(conteudo(d, { fonte: POPPINS, peso: 700, max: 72, linha: 1.12 }, { titulo: "#16171B", texto: "#55575F", detalhe: legivel(d.cor, "#FFFFFF"), botao: d.cor }), { x: 116, y: 560, w: L - 232, h: A - 560 - 116 }, { vertical: "base" });
-      return doc("#FFFFFF", [foto(d, 0, 0, L, A), bloco("Cartão", 56, p.topo - 60, L - 112, p.fim - p.topo + 120, "#FFFFFF", 36), ...p.layers]);
+      return doc("#FFFFFF", [foto(d, 0, 0, L, A, 0, 0.32), bloco("Cartão", 56, p.topo - 60, L - 112, p.fim - p.topo + 120, "#FFFFFF", 36), ...p.layers]);
     },
   },
   {
@@ -252,7 +253,7 @@ export const MODELOS: ModeloArte[] = [
       const p = pilha(conteudo(d, { fonte: PLAYFAIR, peso: 500, max: 112, linha: 1.1 }, { titulo: "#FFFFFF", texto: "#F0EFEC", detalhe: "#FFFFFF", botao: d.cor }), { x: 140, y: 170, w: L - 280, h: A - 340 }, { alinhar: "center", vertical: "meio" });
       const q = 52;
       const linha = (x: number, y: number, w: number, h: number) => bloco("Moldura", x, y, w, h, "#FFFFFF", 0, 0.85);
-      return doc("#07070C", [foto(d, 0, 0, L, A), bloco("Véu", 0, 0, L, A, "#07070C", 0, 0.58), linha(q, q, L - q * 2, 3), linha(q, A - q - 3, L - q * 2, 3), linha(q, q, 3, A - q * 2), linha(L - q - 3, q, 3, A - q * 2), ...p.layers]);
+      return doc("#07070C", [foto(d, 0, 0, L, A, 0, 0.32), bloco("Véu", 0, 0, L, A, "#07070C", 0, 0.58), linha(q, q, L - q * 2, 3), linha(q, A - q - 3, L - q * 2, 3), linha(q, q, 3, A - q * 2), linha(L - q - 3, q, 3, A - q * 2), ...p.layers]);
     },
   },
   {
@@ -318,7 +319,7 @@ export const MODELOS: ModeloArte[] = [
       const faixa = 190;
       const p = pilha(conteudo({ ...d, titulo: nome || d.titulo, evento: [], destaques: d.destaques }, { fonte: ANTON, peso: 400, max: 150, linha: 1.12, maiusculas: true }, { titulo: "#FFFFFF", texto: "#E6E6EA", detalhe: "#FFFFFF", botao: "#FFFFFF" }), { x: M, y: 420, w: L - M * 2, h: A - faixa - 420 - 56 }, { vertical: "base" });
       const q = pilha(dados.slice(0, 2).map((x, i): Bloco => ({ tipo: "texto", texto: x, max: i ? 34 : 52, peso: i ? 500 : 700, fonte: POPPINS, cor: t, linha: 1.2, depois: 6 })), { x: M, y: A - faixa + 20, w: L - M * 2, h: faixa - 40 }, { vertical: "meio" });
-      return doc("#07070C", [foto(d, 0, 0, L, A), sombra(Math.max(0, p.topo - 260), A), bloco("Faixa", 0, A - faixa, L, faixa, d.cor), ...p.layers, ...q.layers]);
+      return doc("#07070C", [foto(d, 0, 0, L, A, 0, 0.32), sombra(Math.max(0, p.topo - 260), A), bloco("Faixa", 0, A - faixa, L, faixa, d.cor), ...p.layers, ...q.layers]);
     },
   },
 ];
@@ -339,7 +340,7 @@ export function modeloSeguro(id: string, d: DadosArte): ModeloArte {
 
 export function criarArte(id: string, d: DadosArte): Documento {
   const m = modeloSeguro(id, d);
-  const arte = m.criar(d);
+  const arte: Documento = { ...m.criar(d), modelo: m.id };
   // Nos modelos de foto inteira, a marca assina no alto, sobre um leve escurecido.
   if (ESCUROS.has(m.id)) arte.layers.push(...assinatura(d, M, m.id === "moldura" ? 90 : 64, L - M * 2, "#FFFFFF", m.id === "moldura" ? "center" : "left"));
   return arte;

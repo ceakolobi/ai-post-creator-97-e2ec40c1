@@ -23,3 +23,19 @@ export async function exigirAcesso(supabase: any, userId: string, recurso: "post
   if (uso.limite === 0) throw new Error("Sua conta está sem plano ativo. Escolha um plano para continuar.");
   if (recurso === "posts" && uso.bloqueado) throw new Error("Você atingiu o limite de posts deste mês.");
 }
+
+const AVISOS: Record<string, string> = {
+  COTA_POSTS: "Você atingiu o limite de criações deste mês.",
+  COTA_EDICOES: "Este post já chegou a 10 mudanças. Crie um novo para continuar.",
+  SEM_PLANO: "Sua conta está sem plano ativo. Escolha um plano para continuar.",
+  POST_INVALIDO: "Não encontramos este post.",
+};
+
+/** Conta cada uso da IA no banco antes de gastar. O usuário não consegue apagar essa conta. */
+export async function registrarUso(supabase: any, tipo: "post" | "edicao", postId?: string) {
+  const { error } = await supabase.rpc("registrar_uso", { p_tipo: tipo, p_post_id: postId ?? null });
+  if (!error) return;
+  const aviso = Object.keys(AVISOS).find((k) => String(error.message).includes(k));
+  if (!aviso) console.error("Erro ao registrar uso:", error);
+  throw new Error(aviso ? AVISOS[aviso] : "Não conseguimos conferir o seu limite agora. Tente novamente.");
+}

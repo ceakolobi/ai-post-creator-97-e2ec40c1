@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const inclusos = [
   "Legenda pronta no tom da sua marca",
   "Hashtags relevantes para o seu nicho",
-  "Imagem quadrada exclusiva criada por IA",
+  "Arte pronta com foto real e a sua logo",
   "Histórico com busca, filtros e favoritos",
 ];
 
