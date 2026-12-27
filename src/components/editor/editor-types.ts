@@ -61,6 +61,11 @@ export type ImageLayer = BaseLayer & {
   type: "imagem";
   src: string;
   radius: number;
+  /** Corta a foto para preencher a caixa, sem esticar. */
+  cobrir?: boolean;
+  /** Parte da foto que fica no centro do corte, de 0 a 1. */
+  focoX?: number;
+  focoY?: number;
 };
 
 export type ShapeLayer = BaseLayer & {
@@ -68,6 +73,8 @@ export type ShapeLayer = BaseLayer & {
   fill: string;
   radius: number;
   forma: "retangulo" | "circulo";
+  /** Começa transparente em cima e chega à cor cheia embaixo. */
+  degrade?: boolean;
 };
 
 export type Layer = TextLayer | ImageLayer | ShapeLayer;

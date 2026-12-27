@@ -101,6 +101,13 @@ export async function renderDocumento(doc: Documento, escala = 1): Promise<HTMLC
 
     if (l.type === "forma") {
       ctx.fillStyle = l.fill;
+      if (l.degrade && /^#[0-9a-f]{6}$/i.test(l.fill)) {
+        const g = ctx.createLinearGradient(0, 0, 0, l.h);
+        g.addColorStop(0, `${l.fill}00`);
+        g.addColorStop(0.6, l.fill);
+        g.addColorStop(1, l.fill);
+        ctx.fillStyle = g;
+      }
       if (l.forma === "circulo") {
         ctx.beginPath();
         ctx.ellipse(l.w / 2, l.h / 2, l.w / 2, l.h / 2, 0, 0, Math.PI * 2);
@@ -114,7 +121,16 @@ export async function renderDocumento(doc: Documento, escala = 1): Promise<HTMLC
         const img = await carregarImagem(l.src);
         caminhoArredondado(ctx, 0, 0, l.w, l.h, l.radius);
         ctx.clip();
-        ctx.drawImage(img, 0, 0, l.w, l.h);
+        if (l.cobrir) {
+          const k = Math.max(l.w / img.naturalWidth, l.h / img.naturalHeight);
+          const sw = l.w / k;
+          const sh = l.h / k;
+          const sx = (img.naturalWidth - sw) * (l.focoX ?? 0.5);
+          const sy = (img.naturalHeight - sh) * (l.focoY ?? 0.5);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, l.w, l.h);
+        } else {
+          ctx.drawImage(img, 0, 0, l.w, l.h);
+        }
       } catch {
         /* imagem indisponível: segue sem quebrar a exportação */
       }
