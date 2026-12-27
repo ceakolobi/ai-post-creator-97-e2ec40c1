@@ -282,6 +282,15 @@ Não deixar nenhuma tabela sem RLS
 
 Não expor chaves de API ou service role key no frontend
 
+## Onde roda
+
+- **Site:** hagoth.antum.com.br, serviço `hagoth` no EasyPanel (Docker, porta 3000).
+- **Banco, login e arquivos:** projeto próprio no Supabase, `kzkbaasqtxtoeisdkhhl`. O projeto não depende mais do Lovable.
+- **Banco novo do zero:** rode os arquivos de `supabase/migrations` em ordem no SQL Editor. Eles criam tabelas, regras de acesso e as pastas privadas `avatars`, `posts-instagram` e `videos-hagoth`.
+- **Trocar de banco:** mude `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PROJECT_ID` e as versões com `VITE_` no `.env` e no EasyPanel, e publique de novo (as `VITE_` entram na compilação).
+- **Login:** em Authentication > URL Configuration, o Site URL é o endereço do site.
+- **Chaves secretas** (Claude, `service_role`, Kiwify) ficam só no EasyPanel, nunca no repositório.
+
 ## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
