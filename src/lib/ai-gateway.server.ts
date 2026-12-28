@@ -89,21 +89,52 @@ async function buscarPixabay(key: string, termo: string, emPe: boolean): Promise
 
 const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-/** Baixa uma foto por vez: o Pixabay recusa (429) quem pede várias seguidas. */
-async function baixar(url: string): Promise<{ b64: string; tipo: string }> {
+type FotoBaixada = { b64: string; tipo: string };
+
+// Todos os usuários dividem uma fila só: o Pixabay recusa (429) quem pede várias fotos juntas.
+const INTERVALO_MS = 1_500;
+const ESPERA_MAXIMA_MS = 45_000;
+let fila: Promise<unknown> = Promise.resolve();
+let pausaAte = 0;
+/** Últimas fotos baixadas, para reaproveitar em vez de pedir de novo. */
+const baixadas = new Map<number, FotoBaixada>();
+
+function baixar(foto: FotoPixabay): Promise<FotoBaixada> {
+  const guardada = baixadas.get(foto.id);
+  if (guardada) return Promise.resolve(guardada);
+  const chegou = Date.now();
+  const vez = fila.then(async () => {
+    const pronta = baixadas.get(foto.id);
+    if (pronta) return pronta;
+    if (Date.now() - chegou > ESPERA_MAXIMA_MS) throw new Error("Fila de fotos cheia");
+    const nova = await buscarFoto(foto.largeImageURL);
+    if (baixadas.size >= 60) baixadas.delete(baixadas.keys().next().value!);
+    baixadas.set(foto.id, nova);
+    return nova;
+  });
+  // Quem usou a rede deixa um respiro para o próximo; um erro não trava a fila.
+  fila = vez.then(() => esperar(INTERVALO_MS), () => (Date.now() < pausaAte ? undefined : esperar(INTERVALO_MS)));
+  return vez;
+}
+
+async function buscarFoto(url: string): Promise<FotoBaixada> {
   const { hostname, protocol } = new URL(url);
   if (protocol !== "https:" || !/(^|\.)pixabay\.com$/.test(hostname))
     throw new Error("Endereço de foto inesperado");
   for (let tentativa = 0; ; tentativa++) {
+    if (Date.now() < pausaAte) throw new Error("Pixabay pediu pausa");
     const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     const tipo = res.headers.get("content-type")?.split(";")[0] ?? "";
     if (res.ok && tipo.startsWith("image/"))
       return { b64: Buffer.from(await res.arrayBuffer()).toString("base64"), tipo };
     await res.body?.cancel();
-    if (res.status !== 429 || tentativa >= 1) throw new Error(`Foto ${res.status}`);
-    // Respeita o tempo pedido pelo Pixabay; se for longo demais para esperar, desiste.
+    if (res.status !== 429) throw new Error(`Foto ${res.status}`);
+    // Respeita o tempo pedido pelo Pixabay. Se insistir, ninguém tenta de novo por um tempo.
     const pedido = Number(res.headers.get("retry-after")) || 4;
-    if (pedido > 15) throw new Error(`Foto 429, esperar ${pedido}s`);
+    if (pedido > 15 || tentativa >= 1) {
+      pausaAte = Date.now() + Math.min(Math.max(pedido, 60), 3600) * 1000;
+      throw new Error(`Foto 429, pausa de ${Math.max(pedido, 60)}s`);
+    }
     await esperar(pedido * 1000);
   }
 }
@@ -141,7 +172,7 @@ async function escolherFotoReal(
   if (!fotos.length) return null;
 
   // Sorteia entre as mais relevantes, para dois posts do mesmo assunto não saírem iguais.
-  let fila = fotos
+  let ordem = fotos
     .slice(0, 24)
     .map((f) => ({ f, o: Math.random() }))
     .sort((a, b) => a.o - b.o)
@@ -151,23 +182,25 @@ async function escolherFotoReal(
     const { melhores } = JSON.parse(
       await gerarTextoIA(
         `Escolha as 2 fotos que melhor combinam com este post de Instagram, pela descrição: ${assunto}
-${fila.map((f, i) => `${i + 1}. ${f.tags}`).join("\n")}
+${ordem.map((f, i) => `${i + 1}. ${f.tags}`).join("\n")}
 Responda "melhores" com os números, da melhor para a pior.`,
         FORMATO_ORDEM,
       ),
     ) as { melhores: number[] };
-    const escolhidas = melhores.map((n) => fila[n - 1]).filter((f): f is FotoPixabay => !!f);
-    fila = [...new Set([...escolhidas, ...fila])];
+    const escolhidas = melhores.map((n) => ordem[n - 1]).filter((f): f is FotoPixabay => !!f);
+    ordem = [...new Set([...escolhidas, ...ordem])];
   } catch (e) {
     console.error("Escolha da foto pela IA falhou, seguindo com a primeira:", e);
   }
 
   let guardada: FotoEscolhida | null = null;
   let ultimo: unknown;
-  for (const candidata of fila.slice(0, 2)) {
-    let foto: { b64: string; tipo: string };
+  // Se o Pixabay recusar, uma foto do mesmo assunto que já temos entra no lugar.
+  const jaTemos = fotos.filter((f) => baixadas.has(f.id) && !ordem.slice(0, 2).includes(f)).slice(0, 1);
+  for (const candidata of [...ordem.slice(0, 2), ...jaTemos]) {
+    let foto: FotoBaixada;
     try {
-      foto = await baixar(candidata.largeImageURL);
+      foto = await baixar(candidata);
     } catch (e) {
       ultimo = e;
       continue;
