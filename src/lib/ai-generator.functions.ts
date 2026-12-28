@@ -18,7 +18,19 @@ const lista = { type: "array", items: texto };
 const FORMATO_POST = {
   type: "object",
   additionalProperties: false,
-  required: ["titulo_curto", "legenda", "hashtags", "prompt_imagem", "busca_foto", "grupo", "etiqueta", "subtitulo", "cta", "dicas", "cor_destaque"],
+  required: [
+    "titulo_curto",
+    "legenda",
+    "hashtags",
+    "prompt_imagem",
+    "busca_foto",
+    "grupo",
+    "etiqueta",
+    "subtitulo",
+    "cta",
+    "dicas",
+    "cor_destaque",
+  ],
   properties: {
     titulo_curto: texto,
     legenda: texto,
@@ -53,10 +65,13 @@ const REGRAS_DE_CONTEUDO = `- Não invente preços, prazos, números, prêmios, 
 - Português do Brasil, com acentos corretos.`;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function guardarFoto(supabase: any, userId: string, b64: string) {
-  const caminho = `${userId}/${crypto.randomUUID()}.jpg`;
+async function guardarFoto(supabase: any, userId: string, foto: { b64: string; tipo: string }) {
+  const ext = foto.tipo === "image/png" ? "png" : foto.tipo === "image/webp" ? "webp" : "jpg";
+  const caminho = `${userId}/${crypto.randomUUID()}.${ext}`;
   const pasta = supabase.storage.from("posts-instagram");
-  const { error } = await pasta.upload(caminho, Buffer.from(b64, "base64"), { contentType: "image/jpeg" });
+  const { error } = await pasta.upload(caminho, Buffer.from(foto.b64, "base64"), {
+    contentType: foto.tipo,
+  });
   if (error) throw error;
   const { data } = await pasta.createSignedUrl(caminho, 60 * 60 * 24);
   return { caminho, url: (data?.signedUrl as string | undefined) ?? "" };
@@ -138,11 +153,7 @@ O tom de voz deve ser "${tom_de_voz}" e o formato é "${formato}".${
       listaDestaques.length
         ? `\nDESTAQUES que vão aparecer na arte:\n- ${listaDestaques.join("\n- ")}`
         : ""
-    }${cta ? `\nCHAMADA PARA AÇÃO: "${cta}"` : ""}${
-      linhaEvento
-        ? `\nEVENTO: ${linhaEvento}`
-        : ""
-    }
+    }${cta ? `\nCHAMADA PARA AÇÃO: "${cta}"` : ""}${linhaEvento ? `\nEVENTO: ${linhaEvento}` : ""}
 
 REGRAS:
 1. "titulo_curto": gancho forte, no máximo 38 caracteres. Fale com o cliente final, em linguagem simples.
@@ -158,7 +169,7 @@ REGRAS:
 11. "cor_destaque": cor em hexadecimal (#RRGGBB)${cores_marca ? ", a primeira cor da marca" : " que combine com o nicho, viva e nem clara demais nem escura demais"}.
 ${REGRAS_DE_CONTEUDO}`;
 
-    const { gerarTextoIA, gerarImagemIA } = await import("@/lib/ai-gateway.server");
+    const { gerarTextoIA, gerarImagemIA, fundoReserva } = await import("@/lib/ai-gateway.server");
     let c: ConteudoPost;
     try {
       c = JSON.parse(await gerarTextoIA(systemPrompt, FORMATO_POST));
@@ -192,15 +203,20 @@ ${REGRAS_DE_CONTEUDO}`;
 
     let imagem_url = "";
     let arte: ArteSalva | null = null;
+    const cor = cores_marca?.match(/#[0-9a-f]{6}/i)?.[0] ?? c.cor_destaque;
     try {
-      const foto = await gerarImagemIA({
+      const achada = await gerarImagemIA({
         prompt: `${c.prompt_imagem || `Professional photo for ${nicho}`}. Realistic photograph, natural light, no text, no letters, no logo, no watermark`,
         termos: c.busca_foto.slice(0, 3),
         assunto: `${nicho}. ${titulo}. ${c.prompt_imagem}`,
         emPe: FOTO_EM_PE.has(modelo),
+      }).catch((e) => {
+        console.error("Sem foto real, usando o fundo na cor da marca:", e);
+        return null;
       });
-      if (foto) {
-        const { caminho, url } = await guardarFoto(context.supabase, context.userId, foto.b64);
+      const foto = achada ?? (await fundoReserva(/^#[0-9a-f]{6}$/i.test(cor) ? cor : "#7c3aed"));
+      {
+        const { caminho, url } = await guardarFoto(context.supabase, context.userId, foto);
         imagem_url = url;
         arte = arteSchema.parse({
           v: 1,
@@ -213,7 +229,7 @@ ${REGRAS_DE_CONTEUDO}`;
           destaques: listaDestaques.length ? listaDestaques : modelo === "lista" ? c.dicas : [],
           evento: linhasEvento,
           cta: cta?.trim() || c.cta,
-          cor: cores_marca?.match(/#[0-9a-f]{6}/i)?.[0] ?? c.cor_destaque,
+          cor,
           focoX: foto.focoX,
           focoY: foto.focoY,
         });
@@ -223,13 +239,36 @@ ${REGRAS_DE_CONTEUDO}`;
       console.error("Erro ao gerar/salvar imagem:", error);
     }
 
-    return { sucesso: true, nicho, titulo_curto: titulo, legenda: c.legenda, hashtags: c.hashtags, imagem_url, arte };
+    return {
+      sucesso: true,
+      nicho,
+      titulo_curto: titulo,
+      legenda: c.legenda,
+      hashtags: c.hashtags,
+      imagem_url,
+      arte,
+    };
   });
 
 const FORMATO_MUDANCA = {
   type: "object",
   additionalProperties: false,
-  required: ["entendi", "resposta", "modelo", "etiqueta", "titulo", "subtitulo", "destaques", "evento", "cta", "cor", "trocar_foto", "busca_foto", "legenda", "hashtags"],
+  required: [
+    "entendi",
+    "resposta",
+    "modelo",
+    "etiqueta",
+    "titulo",
+    "subtitulo",
+    "destaques",
+    "evento",
+    "cta",
+    "cor",
+    "trocar_foto",
+    "busca_foto",
+    "legenda",
+    "hashtags",
+  ],
   properties: {
     entendi: { type: "boolean" },
     resposta: texto,
@@ -260,7 +299,9 @@ type Mudanca = Omit<ArteSalva, "v" | "grupo" | "foto" | "focoX" | "focoY"> & {
 /** O cliente escreve o que quer mudar e a IA devolve o post com só aquilo mudado. */
 export const mudarPostComIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ post_id: z.string().uuid(), pedido: z.string().trim().min(3).max(300) }).parse(d))
+  .inputValidator((d) =>
+    z.object({ post_id: z.string().uuid(), pedido: z.string().trim().min(3).max(300) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { exigirAcesso, registrarUso } = await import("@/lib/acesso.server");
     await exigirAcesso(context.supabase, context.userId, "conta");
@@ -318,7 +359,7 @@ ${REGRAS_DE_CONTEUDO}`,
         return null;
       });
       if (foto) {
-        const { caminho } = await guardarFoto(context.supabase, context.userId, foto.b64);
+        const { caminho } = await guardarFoto(context.supabase, context.userId, foto);
         Object.assign(nova, { foto: caminho, focoX: foto.focoX, focoY: foto.focoY });
       } else aviso = " Só não achei outra foto agora; tente descrever de outro jeito.";
     }

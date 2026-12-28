@@ -47,8 +47,8 @@ export async function gerarTextoIA(
   return texto;
 }
 
-type FotoPixabay = { id: number; webformatURL: string; largeImageURL: string };
-export type FotoEscolhida = { b64: string; focoX: number; focoY: number };
+type FotoPixabay = { id: number; tags: string; webformatURL: string; largeImageURL: string };
+export type FotoEscolhida = { b64: string; tipo: string; focoX: number; focoY: number };
 
 // O Pixabay pede para guardar cada busca por 24 horas.
 const buscas = new Map<string, { ate: number; fotos: FotoPixabay[] }>();
@@ -87,28 +87,42 @@ async function buscarPixabay(key: string, termo: string, emPe: boolean): Promise
   return fotos;
 }
 
+const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Baixa uma foto por vez: o Pixabay recusa (429) quem pede várias seguidas. */
 async function baixar(url: string): Promise<{ b64: string; tipo: string }> {
   const { hostname, protocol } = new URL(url);
   if (protocol !== "https:" || !/(^|\.)pixabay\.com$/.test(hostname))
     throw new Error("Endereço de foto inesperado");
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-  const tipo = res.headers.get("content-type")?.split(";")[0] ?? "";
-  if (!res.ok || !tipo.startsWith("image/")) throw new Error(`Foto ${res.status}`);
-  return { b64: Buffer.from(await res.arrayBuffer()).toString("base64"), tipo };
+  for (let tentativa = 0; ; tentativa++) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    const tipo = res.headers.get("content-type")?.split(";")[0] ?? "";
+    if (res.ok && tipo.startsWith("image/"))
+      return { b64: Buffer.from(await res.arrayBuffer()).toString("base64"), tipo };
+    await res.body?.cancel();
+    if (res.status !== 429 || tentativa >= 1) throw new Error(`Foto ${res.status}`);
+    // Respeita o tempo pedido pelo Pixabay; se for longo demais para esperar, desiste.
+    const pedido = Number(res.headers.get("retry-after")) || 4;
+    if (pedido > 15) throw new Error(`Foto 429, esperar ${pedido}s`);
+    await esperar(pedido * 1000);
+  }
 }
 
-const FORMATO_ESCOLHA = {
+const inteiro = { type: "integer" };
+const FORMATO_ORDEM = {
   type: "object",
   additionalProperties: false,
-  required: ["foto", "assunto_x", "assunto_y"],
-  properties: {
-    foto: { type: "integer" },
-    assunto_x: { type: "integer" },
-    assunto_y: { type: "integer" },
-  },
+  required: ["melhores"],
+  properties: { melhores: { type: "array", items: inteiro } },
+};
+const FORMATO_FOCO = {
+  type: "object",
+  additionalProperties: false,
+  required: ["serve", "assunto_x", "assunto_y"],
+  properties: { serve: { type: "boolean" }, assunto_x: inteiro, assunto_y: inteiro },
 };
 
-/** Busca fotos reais e pede ao Claude, que vê as opções, a melhor e onde está o assunto nela. */
+/** Busca fotos reais; o Claude escolhe pela descrição e depois confere a foto baixada. */
 async function escolherFotoReal(
   key: string,
   termos: string[],
@@ -127,48 +141,105 @@ async function escolherFotoReal(
   if (!fotos.length) return null;
 
   // Sorteia entre as mais relevantes, para dois posts do mesmo assunto não saírem iguais.
-  const candidatas = fotos
-    .slice(0, 18)
+  let fila = fotos
+    .slice(0, 24)
     .map((f) => ({ f, o: Math.random() }))
     .sort((a, b) => a.o - b.o)
-    .slice(0, 6)
+    .slice(0, 12)
     .map((x) => x.f);
-
-  let escolhida = candidatas[0]!;
-  let focoX = 0.5;
-  let focoY = 0.45;
   try {
-    const miniaturas = await Promise.all(
-      candidatas.map((f) => baixar(f.webformatURL.replace("_640", "_340"))),
-    );
-    const resposta = JSON.parse(
+    const { melhores } = JSON.parse(
       await gerarTextoIA(
-        [
-          ...miniaturas.flatMap((m, i) => [
-            { type: "text", text: `Foto ${i + 1}:` },
-            { type: "image", source: { type: "base64", media_type: m.tipo, data: m.b64 } },
-          ]),
-          {
-            type: "text",
-            text: `Escolha a foto que melhor combina com este post de Instagram: ${assunto}
-${emPe ? "A foto ocupa a arte inteira e o texto cobre a parte de baixo: prefira fotos com o assunto do meio para cima." : "A foto aparece em um quadro sem texto por cima: prefira fotos com o assunto claro e bem enquadrado."}
-Evite fotos com textos, logotipos ou marcas.
-Responda "foto" com o número. "assunto_x" e "assunto_y" dizem onde fica o centro do rosto ou do objeto principal na foto escolhida, em porcentagem de 0 a 100, a partir do canto de cima à esquerda.`,
-          },
-        ],
-        FORMATO_ESCOLHA,
+        `Escolha as 2 fotos que melhor combinam com este post de Instagram, pela descrição: ${assunto}
+${fila.map((f, i) => `${i + 1}. ${f.tags}`).join("\n")}
+Responda "melhores" com os números, da melhor para a pior.`,
+        FORMATO_ORDEM,
       ),
-    ) as { foto: number; assunto_x: number; assunto_y: number };
-    if (candidatas[resposta.foto - 1]) {
-      escolhida = candidatas[resposta.foto - 1]!;
-      const parte = (v: number) => Math.min(100, Math.max(0, v)) / 100;
-      focoX = parte(resposta.assunto_x);
-      focoY = parte(resposta.assunto_y);
-    }
+    ) as { melhores: number[] };
+    const escolhidas = melhores.map((n) => fila[n - 1]).filter((f): f is FotoPixabay => !!f);
+    fila = [...new Set([...escolhidas, ...fila])];
   } catch (e) {
     console.error("Escolha da foto pela IA falhou, seguindo com a primeira:", e);
   }
-  return { b64: (await baixar(escolhida.largeImageURL)).b64, focoX, focoY };
+
+  let guardada: FotoEscolhida | null = null;
+  let ultimo: unknown;
+  for (const candidata of fila.slice(0, 2)) {
+    let foto: { b64: string; tipo: string };
+    try {
+      foto = await baixar(candidata.largeImageURL);
+    } catch (e) {
+      ultimo = e;
+      continue;
+    }
+    const pronta: FotoEscolhida = { ...foto, focoX: 0.5, focoY: 0.45 };
+    try {
+      const r = JSON.parse(
+        await gerarTextoIA(
+          [
+            { type: "image", source: { type: "base64", media_type: foto.tipo, data: foto.b64 } },
+            {
+              type: "text",
+              text: `Esta foto vai no post de Instagram: ${assunto}
+"serve": false só se ela não combinar com o post ou tiver textos, logotipos ou marcas em destaque.
+"assunto_x" e "assunto_y": onde fica o centro do rosto ou do objeto principal, em porcentagem de 0 a 100, a partir do canto de cima à esquerda.`,
+            },
+          ],
+          FORMATO_FOCO,
+        ),
+      ) as { serve: boolean; assunto_x: number; assunto_y: number };
+      const parte = (v: number) => Math.min(100, Math.max(0, v)) / 100;
+      pronta.focoX = parte(r.assunto_x);
+      pronta.focoY = parte(r.assunto_y);
+      if (r.serve) return pronta;
+    } catch (e) {
+      console.error("Conferência da foto pela IA falhou, usando a foto mesmo assim:", e);
+      return pronta;
+    }
+    guardada ??= pronta;
+  }
+  if (guardada) return guardada;
+  throw ultimo;
+}
+
+/** Fundo em degradê na cor da marca, para o post nunca sair sem arte. */
+export async function fundoReserva(cor: string): Promise<FotoEscolhida> {
+  const { deflateSync, crc32 } = await import("node:zlib");
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16)) as [number, number, number];
+  const W = 1080;
+  const H = 1350;
+  const cru = Buffer.alloc(H * (W * 3 + 1));
+  for (let y = 0; y < H; y++) {
+    const linha = y * (W * 3 + 1);
+    for (let x = 0; x < W; x++) {
+      const brilho = Math.max(0, 1 - Math.hypot(x - W * 0.78, y - H * 0.22) / 900);
+      // O pontilhado leve evita faixas no degradê.
+      const k = 0.3 + 0.75 * brilho * brilho + ((x * 7 + y * 13) % 5) / 900;
+      const p = linha + 1 + x * 3;
+      cru[p] = Math.min(255, r * k + 12);
+      cru[p + 1] = Math.min(255, g * k + 12);
+      cru[p + 2] = Math.min(255, b * k + 16);
+    }
+  }
+  const bloco = (nome: string, dados: Buffer) => {
+    const corpo = Buffer.concat([Buffer.from(nome), dados]);
+    const tam = Buffer.alloc(4);
+    tam.writeUInt32BE(dados.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(corpo));
+    return Buffer.concat([tam, corpo, crc]);
+  };
+  const cab = Buffer.alloc(13);
+  cab.writeUInt32BE(W, 0);
+  cab.writeUInt32BE(H, 4);
+  cab.set([8, 2, 0, 0, 0], 8);
+  const png = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    bloco("IHDR", cab),
+    bloco("IDAT", deflateSync(cru)),
+    bloco("IEND", Buffer.alloc(0)),
+  ]);
+  return { b64: png.toString("base64"), tipo: "image/png", focoX: 0.5, focoY: 0.45 };
 }
 
 /** Foto de fundo do post em base64: foto real do Pixabay ou, sem a chave dele, imagem do Pollinations. */
@@ -190,7 +261,8 @@ export async function gerarImagemIA(p: {
       if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) {
         throw new Error(`Pollinations imagem ${res.status}`);
       }
-      return { b64: Buffer.from(await res.arrayBuffer()).toString("base64"), focoX: 0.5, focoY: 0.45 };
+      const tipo = res.headers.get("content-type")!.split(";")[0]!;
+      return { b64: Buffer.from(await res.arrayBuffer()).toString("base64"), tipo, focoX: 0.5, focoY: 0.45 };
     } catch (e) {
       ultimo = e;
     }
